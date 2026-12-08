@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin approves requests</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 14px;height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}.d{background:#c62828}.g{background:#1f7a3f}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+.card{background:#2b2d31;border:1px solid #3f4147;border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.kind{font:700 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.meta{font-size:13px;color:#b5bac1}
+</style>
+</helmet>
+<div style="width: 680px; height: 1180px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>bookorbit-requests<span style="font-size: 12px; font-weight: 500; color: #b5bac1; margin-left: 6px">Admins only</span></div>
+
+  <div class="note">Every member request lands here as a card with actions</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:09</span></div>
+
+      <div class="card" style="border-left: 4px solid #f0b232">
+        <div class="kind" style="color: #f0b232">New book · #42</div>
+        <div style="font-weight: 700; color: #f2f3f5">Project Hail Mary — Andy Weir</div>
+        <div class="meta">Requested by @maria · Ebook · also waiting in BookOrbit’s request queue</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px"><button class="btn g">Approve</button><button class="btn d">Reject…</button><a class="btn s" href="#" style="text-decoration: none">Find in BookOrbit ↗</a></div>
+      </div>
+
+      <div class="card" style="border-left: 4px solid #5865f2">
+        <div class="kind" style="color: #949cf7">Edit suggestion · #43</div>
+        <div style="font-weight: 700; color: #f2f3f5">Foundation — Isaac Asimov</div>
+        <div class="meta">Suggested by @tom</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; background: #1e1f22; border-radius: 6px; padding: 10px 12px">
+          <div style="color: #b5bac1; font-weight: 600">Field</div><div style="color: #b5bac1; font-weight: 600">Now</div><div style="color: #b5bac1; font-weight: 600">Suggested</div>
+          <div>Series</div><div style="color: #f28b82; text-decoration: line-through">—</div><div style="color: #7ee2a8">Foundation #1</div>
+          <div>Tags</div><div style="color: #f28b82; text-decoration: line-through">Sci-fi</div><div style="color: #7ee2a8">Sci-fi, Classics</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px"><button class="btn g">Apply</button><button class="btn d">Reject…</button></div>
+      </div>
+
+      <div class="card" style="border-left: 4px solid #c62828">
+        <div class="kind" style="color: #f28b82">Removal request · #44</div>
+        <div style="font-weight: 700; color: #f2f3f5">Fahrenheit 451 — Ray Bradbury (PDF copy)</div>
+        <div class="meta">Requested by @maria · “Duplicate, the EPUB is better.”</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px"><button class="btn d">Remove</button><button class="btn s">Keep</button></div>
+      </div>
+
+      <div class="card" style="opacity: .7">
+        <div class="kind" style="color: #b5bac1">New book · #41 · Approved</div>
+        <div style="font-weight: 700; color: #f2f3f5">Piranesi — Susanna Clarke</div>
+        <div class="meta">Approved by @George at 14:52 · requester notified by DM</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>The channel is private to an Admin role; the bot also checks the role before acting on a click.</div>
+    <div>“Reject…” opens a modal for a reason that is sent to the requester.</div>
+    <div>Once handled, the card is edited in place: buttons removed, status line added.</div>
+    <div>New books use BookOrbit’s own request queue, so approving there works too and the card updates. Edits and removals have no approval step in BookOrbit, so this channel is the only gate for them.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
