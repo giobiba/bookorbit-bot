@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Request a new book</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:38px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}.d{background:#c62828}.g{background:#1f7a3f}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+.lb{display:flex;flex-direction:column;gap:6px}
+.lt{font-size:14px;font-weight:600;color:#f2f3f5}.lt span{color:#f23f43}
+.ld{font-size:12px;color:#b5bac1}
+.in{font:400 15px Inter,sans-serif;background:#1e1f22;border:1px solid #1e1f22;border-radius:6px;padding:10px 12px;color:#dbdee1;box-sizing:border-box;width:100%}
+.ra{display:flex;align-items:center;gap:8px;font-size:14px;color:#dbdee1}
+</style>
+</helmet>
+<div style="width: 680px; height: 1300px; box-sizing: border-box; background: #1a1b1e; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div class="note">1 · “Request a book” on the panel opens a form</div>
+  <form style="align-self: center; width: 500px; background: #313338; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 18px 20px 4px">
+      <div class="av" style="background: #e07a2e; width: 28px; height: 28px; font-size: 11px">BO</div>
+      <div style="font-size: 19px; font-weight: 700; color: #f2f3f5">Request a book</div>
+    </div>
+    <div style="padding: 4px 20px 0; font-size: 13px; color: #b5bac1">An admin approves every request in BookOrbit before the book is added.</div>
+    <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 20px 20px">
+      <div class="lb"><label class="lt" for="r-title">Title <span>*</span></label><input class="in" id="r-title" value="Project Hail Mary"></div>
+      <div class="lb"><label class="lt" for="r-author">Authors <span>*</span></label><div class="ld">Separate several authors with commas.</div><input class="in" id="r-author" value="Andy Weir"></div>
+      <fieldset class="lb" style="border: 0; margin: 0; padding: 0">
+        <legend class="lt" style="padding: 0 0 6px">Format</legend>
+        <div style="display: flex; gap: 20px">
+          <label class="ra"><input type="radio" name="fmt" checked> Ebook</label>
+          <label class="ra"><input type="radio" name="fmt"> Audiobook</label>
+        </div>
+      </fieldset>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px; background: #2b2d31; border-radius: 0 0 10px 10px">
+      <button type="button" class="btn" style="background: transparent">Cancel</button>
+      <button type="button" class="btn p">Submit</button>
+    </div>
+  </form>
+
+  <div class="note">2 · Confirmation, visible only to the requester</div>
+  <div style="display: flex; gap: 12px; background: #313338; border-radius: 8px; padding: 14px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:09</span></div>
+      <div style="background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #f0b232; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-weight: 700; color: #f2f3f5">Request #42 sent to the admins</div>
+        <div style="font-size: 14px; color: #b5bac1">Project Hail Mary by Andy Weir · Ebook. You get a DM when it is approved or rejected.</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn s" style="height: 34px">My requests</button><button class="btn s" style="height: 34px">Cancel request</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>Modal with Label + Text Input fields and a Radio Group. Submitting creates a BookOrbit book request, which has admin approval built in.</div>
+    <div>The form matches BookOrbit’s request fields: title, authors, and ebook or audiobook.</div>
+    <div>Before sending, the bot searches BookOrbit. If the book already exists, the bot says so and links it instead of creating a duplicate request.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

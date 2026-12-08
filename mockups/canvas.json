@@ -1,0 +1,122 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T15:00:45Z"
+ },
+ "title": "BookOrbit Discord bot mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Panel.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 680,
+   "h": 1180,
+   "title": "0 · /library panel (chosen: option B)"
+  },
+  "Main.dc.html": {
+   "x": 760,
+   "y": 0,
+   "w": 680,
+   "h": 1240,
+   "title": "1 · Search and view a book"
+  },
+  "Browse.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 680,
+   "h": 1280,
+   "title": "2 · Browse the library (paged list)"
+  },
+  "Request.dc.html": {
+   "x": 2280,
+   "y": 0,
+   "w": 680,
+   "h": 1300,
+   "title": "3 · Request a new book (modal)"
+  },
+  "Approve.dc.html": {
+   "x": 760,
+   "y": 1420,
+   "w": 680,
+   "h": 1180,
+   "title": "4 · Admin approves in a requests channel"
+  },
+  "Edit.dc.html": {
+   "x": 1520,
+   "y": 1420,
+   "w": 680,
+   "h": 1240,
+   "title": "5 · Suggest an edit"
+  },
+  "Remove.dc.html": {
+   "x": 2280,
+   "y": 1420,
+   "w": 680,
+   "h": 1180,
+   "title": "6 · Remove with confirm and undo"
+  }
+ },
+ "order": [
+  "Panel.dc.html",
+  "Main.dc.html",
+  "Browse.dc.html",
+  "Request.dc.html",
+  "Approve.dc.html",
+  "Edit.dc.html",
+  "Remove.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "BookOrbit bot: book flows in Discord",
+   "kind": "title1",
+   "maxW": 2960
+  },
+  "optA": {
+   "x": -560,
+   "y": 560,
+   "w": 460,
+   "fill": "gray",
+   "size": "m",
+   "text": "Option A · Slash commands first\n\n/book search, /book browse, /book request, with autocomplete while you type. Same pattern as Doplarr and Requestrr. Could still be added later as shortcuts next to the panel."
+  },
+  "optB": {
+   "x": -560,
+   "y": 0,
+   "w": 460,
+   "fill": "blue",
+   "size": "m",
+   "text": "Option B · One /library panel (chosen)\n\nA single command opens a private panel with buttons: Search, Browse, Recently added, Request a book, My requests. Everything else is buttons, selects and forms that update the same message. Fewest commands to remember; a few more clicks. These mockups follow this option."
+  },
+  "optC": {
+   "x": -560,
+   "y": 1120,
+   "w": 460,
+   "fill": "green",
+   "size": "m",
+   "text": "Option C · Pinned panel in a #library channel\n\nThe bot keeps one pinned message with buttons (like ticket bots). Members click instead of typing. Good for non-technical servers; can be combined with A. Needs a dedicated channel."
+  },
+  "permissions": {
+   "x": 3040,
+   "y": 0,
+   "w": 420,
+   "fill": "purple",
+   "size": "m",
+   "text": "Who can do what\n\nMembers never change BookOrbit directly. New books go through BookOrbit's own request queue, which has admin approval built in. Edits and removals have no approval step in BookOrbit, so the bot posts them to a private #bookorbit-requests channel for admins (board 4). Admins could get direct Edit and Remove buttons."
+  },
+  "undo": {
+   "x": 3040,
+   "y": 1420,
+   "w": 420,
+   "fill": "pink",
+   "size": "m",
+   "text": "Undo: delayed delete\n\nBookOrbit has no trash, and deleting a book removes its files for good. So the bot waits 30 seconds before it sends the delete, and Undo cancels it. A longer window (say 5 minutes) is possible; the trade-off is the book lingering."
+  }
+ },
+ "designSystems": []
+}
