@@ -30,7 +30,9 @@ npm run dev:status   # list the dev containers
 ```
 
 Each command goes through `dev/devenv.mjs`, which always uses the `bookorbit-dev` project, so a
-reset can only delete the dev volumes. Avoid running `docker compose` on `dev/compose.yml` by hand.
+reset can only delete the dev volumes. The volumes and network also have fixed `bookorbit-dev_*` names
+in `compose.yml`, so even running `docker compose` on that file by hand under another project name
+can't reach the real server's network or data. Still, prefer the npm commands.
 
 ## What the seed creates
 
