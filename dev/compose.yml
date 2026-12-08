@@ -97,7 +97,16 @@ services:
       app:
         condition: service_started
 
+# Fixed names, so even `docker compose -p <anything>` on this file can never reuse the real
+# server's volumes or its bookorbit_default network.
 volumes:
   db:
+    name: bookorbit-dev_db
   appdata:
+    name: bookorbit-dev_appdata
   books:
+    name: bookorbit-dev_books
+
+networks:
+  default:
+    name: bookorbit-dev_default
