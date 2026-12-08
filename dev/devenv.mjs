@@ -22,16 +22,22 @@ const REAL_PROJECT = 'bookorbit';
 
 if (PROJECT === REAL_PROJECT) throw new Error('Refusing to run: dev project name equals the real one');
 
-function compose(...args) {
-  const res = spawnSync('docker', ['compose', '-p', PROJECT, '-f', join(DEV_DIR, 'compose.yml'), ...args], {
-    stdio: 'inherit',
-    cwd: DEV_DIR,
-  });
+// The seeder's image. It is only needed while seeding, so it is downloaded on demand and deleted
+// again afterwards (about 170 MB). Keep in sync with the `seed` service in compose.yml.
+const SEED_IMAGE = 'node:22-alpine';
+
+function docker(args, { exitOnFail = true, quiet = false } = {}) {
+  const res = spawnSync('docker', args, { stdio: quiet ? 'ignore' : 'inherit', cwd: DEV_DIR });
   if (res.error) {
     console.error(`Could not run docker: ${res.error.message}`);
     process.exit(1);
   }
-  if (res.status !== 0) process.exit(res.status ?? 1);
+  if (res.status !== 0 && exitOnFail) process.exit(res.status ?? 1);
+  return res.status ?? 1;
+}
+
+function compose(...args) {
+  return docker(['compose', '-p', PROJECT, '-f', join(DEV_DIR, 'compose.yml'), ...args]);
 }
 
 function prepareHostFolders() {
@@ -48,7 +54,14 @@ const commands = {
   },
   seed() {
     prepareHostFolders();
-    compose('--profile', 'seed', 'run', '--rm', 'seed');
+    const status = docker(['compose', '-p', PROJECT, '-f', join(DEV_DIR, 'compose.yml'), '--profile', 'seed', 'run', '--rm', 'seed'], {
+      exitOnFail: false,
+    });
+    // Free the space again, whether or not the seed worked. Docker refuses if a container still uses it.
+    if (docker(['image', 'rm', SEED_IMAGE], { exitOnFail: false, quiet: true }) === 0) {
+      console.log(`Removed the ${SEED_IMAGE} seed image (it is downloaded again on the next seed).`);
+    }
+    if (status !== 0) process.exit(status);
   },
   down() {
     compose('--profile', 'seed', 'down');
