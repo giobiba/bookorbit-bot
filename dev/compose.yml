@@ -1,0 +1,112 @@
+# Throwaway BookOrbit for developing the bot. Everything here is isolated from the real server:
+# its own compose project, container names, network, named volumes and host ports.
+# Do not run this with `-p bookorbit` or point it at the real data folders.
+#
+# Start it with `npm run dev:up` (see dev/README.md), not by hand, so the project name is always set.
+
+name: bookorbit-dev
+
+services:
+  app:
+    container_name: bookorbit-dev-app
+    image: ${DEV_APP_IMAGE:-ghcr.io/bookorbit/bookorbit:3.12.0}
+    restart: "no"
+    init: true
+    env_file:
+      - dev.env
+    ports:
+      # Loopback only, and not 3000, which the real server uses.
+      - "127.0.0.1:${DEV_APP_PORT:-3100}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      APP_URL: http://localhost:${DEV_APP_PORT:-3100}
+      SWAGGER_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - books:/books
+      - appdata:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    container_name: bookorbit-dev-db
+    image: pgvector/pgvector:pg18
+    restart: "no"
+    env_file:
+      - dev.env
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Fake mail server: catches every email BookOrbit sends (password resets, send-to-Kindle...).
+  # Web inbox at http://localhost:8025. Nothing is ever delivered to a real address.
+  mailpit:
+    container_name: bookorbit-dev-mailpit
+    image: axllent/mailpit:v1.21
+    restart: "no"
+    ports:
+      - "127.0.0.1:${DEV_MAILPIT_PORT:-8025}:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+  # One-shot seeder: downloads a few public-domain ebooks, creates test users, a library,
+  # API keys for the dev bot, and points BookOrbit's mail at Mailpit. Run with `npm run dev:seed`.
+  # Its node image is downloaded only when seeding and deleted afterwards by dev/devenv.mjs.
+  seed:
+    container_name: bookorbit-dev-seed
+    image: node:22-alpine
+    profiles: ["seed"]
+    restart: "no"
+    working_dir: /seed
+    command: ["node", "seed.mjs"]
+    env_file:
+      - dev.env
+    environment:
+      BOOKORBIT_INTERNAL_URL: http://app:3000
+      BOOKORBIT_PUBLIC_URL: http://localhost:${DEV_APP_PORT:-3100}
+    volumes:
+      - ./seed:/seed:ro
+      - ./.cache/ebooks:/cache
+      - ./.state:/state
+      - books:/books
+    depends_on:
+      app:
+        condition: service_started
+
+# Fixed names, so even `docker compose -p <anything>` on this file can never reuse the real
+# server's volumes or its bookorbit_default network.
+volumes:
+  db:
+    name: bookorbit-dev_db
+  appdata:
+    name: bookorbit-dev_appdata
+  books:
+    name: bookorbit-dev_books
+
+networks:
+  default:
+    name: bookorbit-dev_default
