@@ -21,24 +21,17 @@ never show up for real users and the real bot's token is never on a dev setup.
 
 ## Dev settings
 
-Keep the dev bot's settings in `.env.dev` at the repo root (git ignores every `.env.*` file):
+Keep the dev bot's settings in `.env.dev` at the repo root (git ignores it). Start from the
+template and fill in the values from the steps above:
 
-```dotenv
-# Dev Discord bot, test server only
-DISCORD_BOT_TOKEN=<dev bot token>
-DISCORD_CLIENT_ID=<dev application id>
-# Register slash commands on the test server only: they appear instantly and nowhere else.
-DISCORD_GUILD_ID=<test server id>
-
-# Dev BookOrbit from dev/compose.yml
-BOOKORBIT_URL=http://localhost:3100
-# "write" key from dev/.state/seed-output.json (it changes on every dev:reset)
-BOOKORBIT_API_KEY=<bok_... write key>
-BOOKORBIT_READ_ONLY=false
-BOOKORBIT_DRY_RUN=false
+```powershell
+Copy-Item .env.dev.example .env.dev
 ```
 
-The real bot keeps its own token and the real server's settings in `.env`. Never put the real token
+It points the bot at the dev BookOrbit on http://localhost:3100 and uses the seeded "write" key
+from `dev/.state/seed-output.json` (it changes on every `dev:reset`), with both safety switches off.
+
+The real bot keeps its own token and the real server's settings in `.env`, made from `.env.example`. Never put the real token
 in `.env.dev`, or the dev token in `.env`.
 
 ## Safety switches for the real server
