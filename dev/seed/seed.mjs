@@ -1,9 +1,10 @@
-// Seeds the throwaway dev BookOrbit (dev/compose.yml). Runs inside the `seed` container, which
-// can only reach the dev network, so it cannot touch the real server even by mistake.
+// Seeds the throwaway dev BookOrbit (dev/compose.yml). Runs inside the `seed` container and only
+// ever talks to the dev app at BOOKORBIT_INTERNAL_URL (http://app:3000 on the dev network). The
+// container itself still has internet access, to download the Gutenberg ebooks.
 //
 // Safe to run more than once: anything that already exists is reused.
 
-import { copyFile, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const env = (name, fallback) => {
@@ -25,6 +26,7 @@ const gutenbergIds = env('DEV_GUTENBERG_IDS')
 
 const LIBRARY_NAME = 'Public Domain';
 const MAILPIT = { host: 'mailpit', port: 1025 };
+const STATE_FILE = '/state/seed-output.json';
 
 const log = (msg) => console.log(`[seed] ${msg}`);
 
@@ -182,11 +184,32 @@ async function ensureMailpit(token) {
   await api('PATCH', `/email/providers/${provider.id}/default`, { token });
 }
 
+async function readState() {
+  try {
+    return JSON.parse(await readFile(STATE_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+// Saves right after each key is made, and keeps tokens from earlier runs, so a failed or partial
+// seed never loses a token (BookOrbit shows each one only once).
+async function saveKey(access, keyToken) {
+  const state = await readState();
+  const next = {
+    bookorbitUrl: PUBLIC_URL,
+    createdAt: state.createdAt ?? new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    apiKeys: { ...(state.apiKeys ?? {}), [access]: keyToken },
+    accounts: { admin, member, bot },
+  };
+  await writeFile(STATE_FILE, JSON.stringify(next, null, 2));
+}
+
 async function createBotKeys() {
   const token = await login(bot);
   const { data } = await api('GET', '/api-keys', { token });
   const existing = Array.isArray(data) ? data : (data?.items ?? data?.keys ?? []);
-  const keys = {};
   for (const access of ['read', 'write']) {
     const name = `discord-dev-bot-${access}`;
     if (existing.some((k) => k.name === name)) {
@@ -194,10 +217,9 @@ async function createBotKeys() {
       continue;
     }
     const { data: createdKey } = await api('POST', '/api-keys', { token, body: { name, access, expiresInDays: null } });
-    keys[access] = createdKey.token;
-    log(`created ${access} API key "${name}"`);
+    await saveKey(access, createdKey.token);
+    log(`created ${access} API key "${name}" (token saved to dev/.state/seed-output.json)`);
   }
-  return keys;
 }
 
 async function main() {
@@ -224,19 +246,8 @@ async function main() {
     [library.id],
   );
   await ensureMailpit(adminToken);
-  const keys = await createBotKeys();
-
-  if (Object.keys(keys).length) {
-    // Dev-only keys for a throwaway server; written to a gitignored folder.
-    const state = {
-      bookorbitUrl: PUBLIC_URL,
-      createdAt: new Date().toISOString(),
-      apiKeys: keys,
-      accounts: { admin, member, bot },
-    };
-    await writeFile('/state/seed-output.json', JSON.stringify(state, null, 2));
-    log('wrote dev/.state/seed-output.json (API keys for the dev bot)');
-  }
+  // Dev-only keys for a throwaway server, saved to the gitignored dev/.state folder.
+  await createBotKeys();
 
   log('done');
   log(`BookOrbit:  ${PUBLIC_URL}   (admin / member / bot logins are in dev/dev.env)`);

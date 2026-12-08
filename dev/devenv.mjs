@@ -18,9 +18,7 @@ import { fileURLToPath } from 'node:url';
 const DEV_DIR = dirname(fileURLToPath(import.meta.url));
 // Hard-coded on purpose. The real server runs as compose project "bookorbit"; never that.
 const PROJECT = 'bookorbit-dev';
-const REAL_PROJECT = 'bookorbit';
-
-if (PROJECT === REAL_PROJECT) throw new Error('Refusing to run: dev project name equals the real one');
+const COMPOSE_FILE = join(DEV_DIR, 'compose.yml');
 
 // The seeder's image. It is only needed while seeding, so it is downloaded on demand and deleted
 // again afterwards (about 170 MB). Keep in sync with the `seed` service in compose.yml.
@@ -36,8 +34,36 @@ function docker(args, { exitOnFail = true, quiet = false } = {}) {
   return res.status ?? 1;
 }
 
+// Before anything runs, ask compose what it will actually touch and refuse unless the project,
+// every named volume and every network belong to bookorbit-dev. This catches an edited
+// compose.yml that would point at the real server's resources (project "bookorbit").
+function checkIsolation() {
+  const res = spawnSync('docker', ['compose', '-p', PROJECT, '-f', COMPOSE_FILE, '--profile', 'seed', 'config', '--format', 'json'], {
+    cwd: DEV_DIR,
+    encoding: 'utf8',
+  });
+  if (res.error) {
+    console.error(`Could not run docker: ${res.error.message}`);
+    process.exit(1);
+  }
+  if (res.status !== 0) {
+    console.error(res.stderr);
+    process.exit(res.status ?? 1);
+  }
+  const config = JSON.parse(res.stdout);
+  const outside = [
+    config.name,
+    ...Object.values(config.volumes ?? {}).map((v) => v.name),
+    ...Object.values(config.networks ?? {}).map((n) => n.name),
+  ].filter((name) => name !== PROJECT && !name?.startsWith(`${PROJECT}_`));
+  if (outside.length) {
+    console.error(`Refusing to run: dev/compose.yml resolves to resources outside ${PROJECT}: ${outside.join(', ')}`);
+    process.exit(1);
+  }
+}
+
 function compose(...args) {
-  return docker(['compose', '-p', PROJECT, '-f', join(DEV_DIR, 'compose.yml'), ...args]);
+  return docker(['compose', '-p', PROJECT, '-f', COMPOSE_FILE, ...args]);
 }
 
 function prepareHostFolders() {
@@ -54,7 +80,7 @@ const commands = {
   },
   seed() {
     prepareHostFolders();
-    const status = docker(['compose', '-p', PROJECT, '-f', join(DEV_DIR, 'compose.yml'), '--profile', 'seed', 'run', '--rm', 'seed'], {
+    const status = docker(['compose', '-p', PROJECT, '-f', COMPOSE_FILE, '--profile', 'seed', 'run', '--rm', 'seed'], {
       exitOnFail: false,
     });
     // Free the space again, whether or not the seed worked. Docker refuses if a container still uses it.
@@ -90,4 +116,5 @@ if (!commands[name]) {
   console.error(`Usage: node dev/devenv.mjs <${Object.keys(commands).join('|')}>`);
   process.exit(1);
 }
+checkIsolation();
 commands[name]();
