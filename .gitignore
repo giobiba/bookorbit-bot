@@ -28,3 +28,7 @@ logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Dev BookOrbit (dev/compose.yml): downloaded ebooks and seeded dev API keys
+dev/.cache/
+dev/.state/
