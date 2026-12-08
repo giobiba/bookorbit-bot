@@ -1,0 +1,249 @@
+// Seeds the throwaway dev BookOrbit (dev/compose.yml). Runs inside the `seed` container, which
+// can only reach the dev network, so it cannot touch the real server even by mistake.
+//
+// Safe to run more than once: anything that already exists is reused.
+
+import { copyFile, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const env = (name, fallback) => {
+  const value = process.env[name] ?? fallback;
+  if (value === undefined || value === '') throw new Error(`Missing ${name} in dev/dev.env`);
+  return value;
+};
+
+const API = `${env('BOOKORBIT_INTERNAL_URL')}/api/v1`;
+const PUBLIC_URL = env('BOOKORBIT_PUBLIC_URL');
+const SETUP_TOKEN = env('SETUP_BOOTSTRAP_TOKEN');
+const admin = { username: env('DEV_ADMIN_USERNAME'), password: env('DEV_ADMIN_PASSWORD') };
+const member = { username: env('DEV_MEMBER_USERNAME'), password: env('DEV_MEMBER_PASSWORD') };
+const bot = { username: env('DEV_BOT_USERNAME'), password: env('DEV_BOT_PASSWORD') };
+const gutenbergIds = env('DEV_GUTENBERG_IDS')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
+
+const LIBRARY_NAME = 'Public Domain';
+const MAILPIT = { host: 'mailpit', port: 1025 };
+
+const log = (msg) => console.log(`[seed] ${msg}`);
+
+async function api(method, path, { token, body, headers = {}, allow = [] } = {}) {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? safeJson(text) : null;
+  if (!res.ok && !allow.includes(res.status)) {
+    throw new Error(`${method} ${path} -> ${res.status} ${text.slice(0, 500)}`);
+  }
+  return { status: res.status, data };
+}
+
+function safeJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+async function waitForServer() {
+  log('waiting for BookOrbit to come up (first start runs migrations, this can take a minute)...');
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${API}/health`);
+      if (res.ok) return;
+    } catch {
+      // not up yet
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error('BookOrbit did not become healthy within 5 minutes. Check `npm run dev:logs`.');
+}
+
+async function login({ username, password }) {
+  const { data } = await api('POST', '/auth/login', { body: { username, password, clientKind: 'native', deviceLabel: 'dev-seed' } });
+  return data.accessToken;
+}
+
+async function ensureAdmin() {
+  const { data: status } = await api('GET', '/auth/setup-status');
+  if (status?.needsSetup) {
+    log(`creating admin "${admin.username}"`);
+    const { data } = await api('POST', '/auth/setup', {
+      headers: { 'x-setup-token': SETUP_TOKEN },
+      body: { username: admin.username, name: 'Dev Admin', email: 'admin@bookorbit.test', password: admin.password },
+    });
+    return data.accessToken;
+  }
+  log(`admin already set up, logging in as "${admin.username}"`);
+  return login(admin);
+}
+
+async function downloadEbooks() {
+  await mkdir('/cache', { recursive: true });
+  for (const id of gutenbergIds) {
+    const file = `gutenberg-${id}.epub`;
+    const cached = join('/cache', file);
+    if (!(await exists(cached))) {
+      const url = `https://www.gutenberg.org/ebooks/${id}.epub3.images`;
+      log(`downloading ${url}`);
+      await writeFile(cached, await download(url));
+    }
+    const target = join('/books', file);
+    if (!(await exists(target))) await copyFile(cached, target);
+  }
+  log(`books folder has ${(await readdir('/books')).filter((f) => f.endsWith('.epub')).length} epub files`);
+}
+
+async function download(url, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { 'user-agent': 'bookorbit-dev-seed' }, signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (err) {
+      const reason = err.cause?.message ?? err.message;
+      if (attempt >= attempts) throw new Error(`download of ${url} failed: ${reason}`);
+      log(`  retrying (${reason})`);
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+    }
+  }
+}
+
+async function exists(path) {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureLibrary(token) {
+  const { data } = await api('GET', '/libraries', { token });
+  const list = Array.isArray(data) ? data : (data?.items ?? data?.data ?? []);
+  let library = list.find((l) => l.name === LIBRARY_NAME);
+  if (!library) {
+    log(`creating library "${LIBRARY_NAME}" on /books`);
+    ({ data: library } = await api('POST', '/libraries', { token, body: { name: LIBRARY_NAME, icon: 'BookOpen', folders: ['/books'] } }));
+  }
+  log('starting library scan');
+  await api('POST', `/scanner/libraries/${library.id}/scan`, { token, allow: [409] });
+  return library;
+}
+
+async function ensureUser(token, account, name, permissionNames, libraryIds) {
+  const created = await api('POST', '/users', {
+    token,
+    body: { username: account.username, name, email: `${account.username}@bookorbit.test`, permissionNames, libraryIds },
+    allow: [409],
+  });
+  if (created.status === 409) {
+    log(`user "${account.username}" already exists`);
+    return;
+  }
+  // New users get an invite link instead of a password. Use it to set the known dev password.
+  const resetToken = new URL(created.data.resetUrl).searchParams.get('token');
+  await api('POST', '/auth/reset-password', { body: { token: resetToken, newPassword: account.password } });
+  log(`created user "${account.username}"`);
+}
+
+async function ensureMailpit(token) {
+  const { data } = await api('GET', '/email/providers', { token });
+  const list = Array.isArray(data) ? data : (data?.items ?? []);
+  let provider = list.find((p) => p.host === MAILPIT.host);
+  if (!provider) {
+    log('pointing BookOrbit mail at Mailpit');
+    ({ data: provider } = await api('POST', '/email/providers', {
+      token,
+      body: {
+        name: 'Mailpit (dev)',
+        host: MAILPIT.host,
+        port: MAILPIT.port,
+        fromName: 'BookOrbit Dev',
+        fromAddress: 'bookorbit@bookorbit.test',
+        auth: false,
+        ssl: false,
+        startTls: false,
+        tlsRejectUnauthorized: false,
+      },
+    }));
+  }
+  await api('PATCH', `/email/providers/${provider.id}/system`, { token });
+  await api('PATCH', `/email/providers/${provider.id}/default`, { token });
+}
+
+async function createBotKeys() {
+  const token = await login(bot);
+  const { data } = await api('GET', '/api-keys', { token });
+  const existing = Array.isArray(data) ? data : (data?.items ?? data?.keys ?? []);
+  const keys = {};
+  for (const access of ['read', 'write']) {
+    const name = `discord-dev-bot-${access}`;
+    if (existing.some((k) => k.name === name)) {
+      log(`API key "${name}" already exists (its token is in dev/.state/seed-output.json)`);
+      continue;
+    }
+    const { data: createdKey } = await api('POST', '/api-keys', { token, body: { name, access, expiresInDays: null } });
+    keys[access] = createdKey.token;
+    log(`created ${access} API key "${name}"`);
+  }
+  return keys;
+}
+
+async function main() {
+  await waitForServer();
+  const adminToken = await ensureAdmin();
+  await downloadEbooks();
+  const library = await ensureLibrary(adminToken);
+
+  await ensureUser(adminToken, member, 'Dev Member', ['library_download', 'book_request_access', 'email_send', 'notification_access'], [library.id]);
+  await ensureUser(
+    adminToken,
+    bot,
+    'Discord Dev Bot',
+    [
+      'api_keys',
+      'library_download',
+      'library_upload',
+      'library_edit_metadata',
+      'library_delete_books',
+      'book_request_access',
+      'manage_book_requests',
+      'notification_access',
+    ],
+    [library.id],
+  );
+  await ensureMailpit(adminToken);
+  const keys = await createBotKeys();
+
+  if (Object.keys(keys).length) {
+    // Dev-only keys for a throwaway server; written to a gitignored folder.
+    const state = {
+      bookorbitUrl: PUBLIC_URL,
+      createdAt: new Date().toISOString(),
+      apiKeys: keys,
+      accounts: { admin, member, bot },
+    };
+    await writeFile('/state/seed-output.json', JSON.stringify(state, null, 2));
+    log('wrote dev/.state/seed-output.json (API keys for the dev bot)');
+  }
+
+  log('done');
+  log(`BookOrbit:  ${PUBLIC_URL}   (admin / member / bot logins are in dev/dev.env)`);
+  log('Mailpit:    http://localhost:8025');
+}
+
+main().catch((err) => {
+  console.error(`[seed] FAILED: ${err.message}${err.cause ? ` (${err.cause.message ?? err.cause})` : ''}`);
+  process.exit(1);
+});
