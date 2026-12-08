@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search and view a book</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}.d{background:#c62828}.g{background:#1f7a3f}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.chip{font:500 12px Inter,sans-serif;color:#dbdee1;background:#3f4147;border-radius:4px;padding:2px 8px}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+</style>
+</helmet>
+<div style="width: 680px; height: 1240px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>books</div>
+
+  <div class="note">1 · After Search, the panel turns into a results list</div>
+  <div style="margin-left: 52px; background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #e07a2e; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 17px; font-weight: 700; color: #f2f3f5">4 results for “dune”</div>
+    <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+      <div><span style="color: #f2f3f5; font-weight: 600">1. Dune</span> <span style="color: #b5bac1">· Frank Herbert · 1965</span></div>
+      <div><span style="color: #f2f3f5; font-weight: 600">2. Dune Messiah</span> <span style="color: #b5bac1">· Frank Herbert · 1969</span></div>
+      <div><span style="color: #f2f3f5; font-weight: 600">3. Children of Dune</span> <span style="color: #b5bac1">· Frank Herbert · 1976</span></div>
+      <div><span style="color: #f2f3f5; font-weight: 600">4. Dune: The Graphic Novel, Book 1</span> <span style="color: #b5bac1">· Brian Herbert · 2020</span></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; background: #1e1f22; border-radius: 6px; padding: 9px 12px; color: #b5bac1; font-size: 14px"><span>Open a book…</span><span aria-hidden="true">⌄</span></div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="btn s">‹ Back to panel</button><button class="btn s">New search</button></div>
+  </div>
+
+  <div class="note">2 · Picking one shows the book card in the same message</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; align-items: center; gap: 6px; padding-left: 52px">
+    <span style="color: #f2f3f5; font-weight: 500">George</span> used <span style="color: #00a8fc">/library</span>
+  </div>
+  <div style="display: flex; gap: 12px; margin-top: -12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:04</span></div>
+      <div style="background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #e07a2e; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+            <a href="#" style="font-size: 18px; font-weight: 700; color: #00a8fc">Dune</a>
+            <div style="color: #f2f3f5">Frank Herbert · 1965 · Ace Books</div>
+            <div style="color: #b5bac1; font-size: 14px">Set on the desert planet Arrakis, Dune is the story of Paul Atreides, heir to a noble family tasked with ruling an inhospitable world.</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px"><span class="chip">Science fiction</span><span class="chip">Classics</span><span class="chip">Rating 4.3</span></div>
+          </div>
+          <div style="width: 96px; height: 144px; flex: none; border-radius: 4px; background: #c08a3e; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; font-size: 11px; font-weight: 700; color: #2b1a05">COVER</div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; font-size: 13px">
+          <div><div style="color: #b5bac1; font-weight: 600">Library</div><div>Fiction</div></div>
+          <div><div style="color: #b5bac1; font-weight: 600">Formats</div><div>EPUB · Audiobook</div></div>
+          <div><div style="color: #b5bac1; font-weight: 600">ISBN</div><div>9780441172719</div></div>
+          <div><div style="color: #b5bac1; font-weight: 600">Series</div><div>Dune #1</div></div>
+          <div><div style="color: #b5bac1; font-weight: 600">Language</div><div>English</div></div>
+          <div><div style="color: #b5bac1; font-weight: 600">Pages</div><div>688</div></div>
+        </div>
+        <div style="height: 1px; background: #3f4147"></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <a class="btn s" href="#" style="text-decoration: none">Open in BookOrbit ↗</a>
+          <button class="btn p">Share to channel</button>
+          <button class="btn s">Suggest edit</button>
+          <button class="btn d">Request removal</button>
+          <button class="btn s">‹ Back</button>
+        </div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>Search sends the modal text to BookOrbit search (up to 20 results), shown as a list plus a String Select.</div>
+    <div>Ephemeral reply: a Container with a Section (text + cover Thumbnail), then an Action Row of buttons.</div>
+    <div>“Share to channel” reposts the card publicly without the edit buttons.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

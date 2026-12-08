@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Suggest an edit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:38px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+.lb{display:flex;flex-direction:column;gap:6px}
+.lt{font-size:14px;font-weight:600;color:#f2f3f5}
+.in{font:400 15px Inter,sans-serif;background:#1e1f22;border:1px solid #1e1f22;border-radius:6px;padding:10px 12px;color:#dbdee1;box-sizing:border-box;width:100%}
+.ch{border-color:#5865f2}
+</style>
+</helmet>
+<div style="width: 680px; height: 1240px; box-sizing: border-box; background: #1a1b1e; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div class="note">1 · “Suggest edit” on a book card opens a prefilled form</div>
+  <form style="align-self: center; width: 500px; background: #313338; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 18px 20px 4px">
+      <div class="av" style="background: #e07a2e; width: 28px; height: 28px; font-size: 11px">BO</div>
+      <div style="font-size: 19px; font-weight: 700; color: #f2f3f5">Edit: Foundation</div>
+    </div>
+    <div style="padding: 4px 20px 0; font-size: 13px; color: #b5bac1">Change what's wrong. Only changed fields are sent for review.</div>
+    <div style="display: flex; flex-direction: column; gap: 16px; padding: 16px 20px 20px">
+      <div class="lb"><label class="lt" for="e-title">Title</label><input class="in" id="e-title" value="Foundation"></div>
+      <div class="lb"><label class="lt" for="e-author">Authors</label><input class="in" id="e-author" value="Isaac Asimov"></div>
+      <div class="lb"><label class="lt" for="e-series">Series</label><input class="in ch" id="e-series" value="Foundation #1"></div>
+      <div class="lb"><label class="lt" for="e-tags">Genres and tags (comma separated)</label><input class="in ch" id="e-tags" value="Sci-fi, Classics"></div>
+      <div class="lb"><label class="lt" for="e-desc">Description</label><textarea class="in" id="e-desc" rows="3" style="resize: none">For twelve thousand years the Galactic Empire has ruled supreme. Now it is dying…</textarea></div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px; background: #2b2d31; border-radius: 0 0 10px 10px">
+      <button type="button" class="btn" style="background: transparent">Cancel</button>
+      <button type="button" class="btn p">Send for review</button>
+    </div>
+  </form>
+
+  <div class="note">2 · Confirmation shows exactly what changed</div>
+  <div style="display: flex; gap: 12px; background: #313338; border-radius: 8px; padding: 14px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:11</span></div>
+      <div style="background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #5865f2; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-weight: 700; color: #f2f3f5">Edit suggestion #43 sent for review</div>
+        <div style="font-size: 14px"><span style="color: #b5bac1">Series:</span> — → <span style="color: #7ee2a8">Foundation #1</span></div>
+        <div style="font-size: 14px"><span style="color: #b5bac1">Tags:</span> Sci-fi → <span style="color: #7ee2a8">Sci-fi, Classics</span></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>A modal holds at most 5 fields, so it shows 5 common ones. A “More fields” button could open a second form (subtitle, publisher, year, language, page count). Cover and files are changed in BookOrbit.</div>
+    <div>For admins the button reads “Save” and the change is applied straight away.</div>
+    <div>Approved changes are written with BookOrbit’s book update call. Genres and tags could be a multi-select of existing values instead of free text.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
