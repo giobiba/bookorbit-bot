@@ -51,6 +51,10 @@ reset can only delete the dev volumes. Avoid running `docker compose` on `dev/co
 
 The seed can be run again at any time; it reuses whatever already exists.
 
+The seeder runs in a `node:22-alpine` container (about 170 MB). That image is downloaded when a seed
+starts and deleted as soon as it ends, so it takes no space between seeds. Each seed therefore
+downloads it again, which adds a few seconds.
+
 The values in `dev/dev.env` are public on purpose: they only open this disposable server. Never use
 them on the real one.
 

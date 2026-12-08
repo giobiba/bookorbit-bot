@@ -75,6 +75,7 @@ services:
 
   # One-shot seeder: downloads a few public-domain ebooks, creates test users, a library,
   # API keys for the dev bot, and points BookOrbit's mail at Mailpit. Run with `npm run dev:seed`.
+  # Its node image is downloaded only when seeding and deleted afterwards by dev/devenv.mjs.
   seed:
     container_name: bookorbit-dev-seed
     image: node:22-alpine
