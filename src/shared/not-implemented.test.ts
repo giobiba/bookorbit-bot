@@ -1,20 +1,18 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, it } from 'vitest';
 
 import { notImplemented, notImplementedAsync, NotImplementedError } from './not-implemented.js';
 
-test('notImplemented throws a NotImplementedError naming the missing piece', () => {
-  assert.throws(
-    () => notImplemented('thing (#0)'),
-    (err: unknown) => {
-      assert.ok(err instanceof NotImplementedError);
-      assert.equal(err.what, 'thing (#0)');
-      assert.equal(err.message, 'Not implemented: thing (#0)');
-      return true;
-    },
-  );
+it('notImplemented throws a NotImplementedError naming the missing piece', () => {
+  let error: unknown;
+  try {
+    notImplemented('thing (#0)');
+  } catch (err) {
+    error = err;
+  }
+  expect(error).toBeInstanceOf(NotImplementedError);
+  expect(error).toMatchObject({ what: 'thing (#0)', message: 'Not implemented: thing (#0)' });
 });
 
-test('notImplementedAsync rejects with a NotImplementedError', async () => {
-  await assert.rejects(notImplementedAsync('thing (#0)'), NotImplementedError);
+it('notImplementedAsync rejects with a NotImplementedError', async () => {
+  await expect(notImplementedAsync('thing (#0)')).rejects.toThrow(NotImplementedError);
 });

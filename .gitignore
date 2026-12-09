@@ -20,6 +20,9 @@ target/
 bin/
 obj/
 
+# Test coverage reports (npm run test:coverage)
+coverage/
+
 # Logs
 *.log
 logs/

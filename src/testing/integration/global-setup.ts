@@ -1,0 +1,38 @@
+// Runs once before `npm run test:integration` (vitest.config.js): finds the dev BookOrbit, refuses
+// the real one, and sweeps up what a crashed earlier run left behind.
+import type { TestProject } from 'vitest/node';
+
+import { BookOrbitClient } from '../../bookorbit/client.js';
+import { createSafeFetch } from '../../bookorbit/safety.js';
+import { NotImplementedError } from '../../shared/not-implemented.js';
+import type { DevBookOrbit } from './dev-bookorbit.js';
+import { checkDevBookOrbitAnswers, devBookOrbitUrl, readSeedWriteKey } from './dev-bookorbit.js';
+import { sweepLeftovers } from './leftovers.js';
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    devBookOrbit: DevBookOrbit;
+  }
+}
+
+export async function setup(project: TestProject): Promise<void> {
+  const url = devBookOrbitUrl();
+  const apiKey = await readSeedWriteKey();
+  await checkDevBookOrbitAnswers(url);
+
+  // Writes are on: this is the throwaway server, and the tests need them.
+  const client = new BookOrbitClient({
+    baseUrl: url,
+    apiKey,
+    fetch: createSafeFetch({ readOnly: false, dryRun: false }),
+  });
+  try {
+    const cleaned = await sweepLeftovers(client);
+    if (cleaned > 0) console.warn(`[integration] cleaned up ${cleaned} leftovers from an earlier run`);
+  } catch (err) {
+    // The client's methods arrive with #16; until then there is nothing to sweep with.
+    if (!(err instanceof NotImplementedError)) throw err;
+  }
+
+  project.provide('devBookOrbit', { url, apiKey });
+}
