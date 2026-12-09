@@ -26,6 +26,7 @@
     "dev:wipe": "node dev/devenv.mjs wipe",
     "dev:logs": "node dev/devenv.mjs logs",
     "dev:status": "node dev/devenv.mjs status",
+    "log-tag": "node --import tsx src/shared/log-tag.ts",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -49,6 +50,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.28.1",
+    "pino": "^10.4.0",
+    "pino-pretty": "^13.2.0"
   }
 }
