@@ -82,8 +82,10 @@ it('opens the search form', async () => {
 **Integration tests** check `BookOrbitClient` against the real API of the dev BookOrbit
 ([dev/README.md](dev/README.md)). Run `npm run dev:up` and `npm run dev:seed` first. They:
 
-- take the server URL and write key from `dev/.state/seed-output.json`, which `npm run dev:seed` writes, never
-  from `.env` or `.env.dev`; a URL that isn't on this PC is refused;
+- take the server URL, write key and bot account from `dev/.state/seed-output.json`, which `npm run dev:seed`
+  writes, never from `.env` or `.env.dev`;
+- refuse to start unless the server accepts that key as the seed's bot account. The real BookOrbit, which also
+  runs on this PC, has never seen the dev key, so it fails this check whatever its address;
 - read the seeded data but never change it. Anything a test creates gets a `taggedTitle()` and is removed in
   `afterEach`; a sweep at the start of each run removes leftovers from a crashed run. `npm run dev:reset`
   restores everything if needed.
