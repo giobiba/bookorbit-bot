@@ -32,7 +32,16 @@ logs/
 
 # Editor and OS files
 .vscode/
-.idea/
+# WebStorm: only the shared settings are committed (CONTRIBUTING.md, "Editor setup").
+.idea/*
+!.idea/bookorbit-bot.iml
+!.idea/modules.xml
+!.idea/vcs.xml
+!.idea/codeStyles/
+!.idea/jsLinters/
+!.idea/prettier.xml
+!.idea/externalDependencies.xml
+!.idea/runConfigurations/
 .DS_Store
 Thumbs.db
 
