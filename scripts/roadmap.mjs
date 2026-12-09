@@ -371,8 +371,26 @@ function orderRow(row, edges, want) {
 }
 
 /**
+ * Columns for k boxes with nothing to line up with, centred: side by side (3 of 5: 2, 3, 4, counting from 1),
+ * except that an even number in an odd number of columns leaves the middle column empty so the row stays
+ * symmetric (2 of 5: 2 and 4).
+ * @param {number} k
+ * @param {number} columns
+ * @returns {number[]}
+ */
+export function centred(k, columns) {
+  const start = Math.floor((columns - k) / 2);
+  const out = Array.from({ length: k }, (_, i) => start + i);
+  if (columns % 2 === 1 && k % 2 === 0 && k < columns) {
+    // Shift the right half one column over, leaving the middle column empty.
+    return out.map((c, i) => (i >= k / 2 ? c + 1 : c));
+  }
+  return out;
+}
+
+/**
  * Columns for an ordered row, left to right, as close as possible to each issue's wanted column. A row with no
- * wishes is spread evenly across the width.
+ * wishes is centred (see centred).
  * @param {number[]} row
  * @param {Map<number, number | undefined>} want
  * @param {number} columns
@@ -381,7 +399,7 @@ function orderRow(row, edges, want) {
 function placeRow(row, want, columns) {
   const k = row.length;
   if (row.every((n) => want.get(n) === undefined)) {
-    return row.map((_, i) => (k === 1 ? Math.floor((columns - 1) / 2) : Math.round((i * (columns - 1)) / (k - 1))));
+    return centred(k, columns);
   }
   const cost = (/** @type {number} */ i, /** @type {number} */ c) => {
     const w = want.get(/** @type {number} */ (row[i]));
