@@ -13,15 +13,29 @@ export function isTagged(title: string): boolean {
   return title.startsWith(`[${INTEGRATION_TAG}]`);
 }
 
+/** Most search rounds per library before the sweep gives up, so a search that never empties can't loop. */
+export const MAX_SWEEP_ROUNDS = 50;
+
 /** Deletes tagged books and cancels pending tagged requests. Returns how many it cleaned up. */
 export async function sweepLeftovers(api: BookOrbitApi): Promise<number> {
   let cleaned = 0;
   const me = await api.getMe();
   for (const library of await api.listLibraries(me.id)) {
-    for (const book of await api.searchBooks(library.id, INTEGRATION_TAG)) {
-      if (!isTagged(book.title)) continue;
-      await api.deleteBook(book.id);
-      cleaned++;
+    // Search again after each batch of deletes until no tagged book is left, so the sweep also works
+    // if BookOrbit returns search results a page at a time. #16 checks against the dev server that
+    // searching for INTEGRATION_TAG finds tagged titles at all.
+    for (let round = 1; ; round++) {
+      const tagged = (await api.searchBooks(library.id, INTEGRATION_TAG)).filter((b) => isTagged(b.title));
+      if (tagged.length === 0) break;
+      if (round > MAX_SWEEP_ROUNDS) {
+        throw new Error(
+          `Leftover sweep still finds tagged books in library ${library.id} after ${MAX_SWEEP_ROUNDS} rounds`,
+        );
+      }
+      for (const book of tagged) {
+        await api.deleteBook(book.id);
+        cleaned++;
+      }
     }
   }
   for (const request of await api.listBookRequests()) {
