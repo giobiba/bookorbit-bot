@@ -30,7 +30,15 @@ export interface ScrubOptions {
   hashSecret: string;
   /** Exact secret values to mask wherever they appear, such as the bot token from the environment. */
   knownSecrets?: readonly string[];
+  /**
+   * Called each time a value had to be masked by pattern: an email, key or token in a message or in a
+   * field not named for it. Field-name masks don't count. Tests use it to fail code that relies on
+   * the pattern safety net.
+   */
+  onPatternHit?: (kind: PatternHit) => void;
 }
+
+export type PatternHit = 'email' | 'apiKey' | 'token';
 
 /** A secret for the email hash, for when LOG_HASH_SECRET is not set: tags then hold for one run only. */
 export function randomHashSecret(): string {
@@ -51,14 +59,27 @@ export function maskField(field: string, value: unknown, hashSecret: string): st
 
 /** Masks emails, API keys, Discord tokens and the known secrets anywhere in `text`. */
 export function scrubText(text: string, options: ScrubOptions): string {
+  const hit = options.onPatternHit ?? ((): void => undefined);
   let out = text;
   for (const secret of options.knownSecrets ?? []) {
-    if (secret.length >= 8) out = out.replaceAll(secret, '[token]');
+    if (secret.length >= 8 && out.includes(secret)) {
+      hit('token');
+      out = out.replaceAll(secret, '[token]');
+    }
   }
   return out
-    .replace(DISCORD_TOKEN, '[token]')
-    .replace(BOOKORBIT_KEY, '[apiKey]')
-    .replace(EMAIL, (email) => emailTag(email, options.hashSecret));
+    .replace(DISCORD_TOKEN, () => {
+      hit('token');
+      return '[token]';
+    })
+    .replace(BOOKORBIT_KEY, () => {
+      hit('apiKey');
+      return '[apiKey]';
+    })
+    .replace(EMAIL, (email) => {
+      hit('email');
+      return emailTag(email, options.hashSecret);
+    });
 }
 
 /** Masks secret fields at any depth and scrubs every string in `value`. */

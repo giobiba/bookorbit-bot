@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { allowPatternMasking } from '../testing/log-capture.js';
 import { withLogContext } from './log-context.js';
 import { emailTag } from './log-scrub.js';
 import type { Logger } from './logger.js';
@@ -99,6 +100,8 @@ describe('setLogDestination', () => {
 
 describe('configureLogger', () => {
   it("changes the shared logger's level, email-tag key and known secrets", () => {
+    // Logs a known secret on purpose, to check it is masked.
+    allowPatternMasking();
     configureLogger({
       level: 'warn',
       pretty: false,

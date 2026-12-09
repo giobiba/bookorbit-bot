@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { logger } from '../shared/logger.js';
-import { assertNoLeaks, captureLogs, createLogCapture, hideLeaks } from './log-capture.js';
+import {
+  assertNoLeaks,
+  assertNoPatternMasking,
+  captureLogs,
+  createLogCapture,
+  hideLeaks,
+  startLogCapture,
+} from './log-capture.js';
 
 describe('captureLogs', () => {
   it("gives the current test's shared-logger lines as objects", () => {
@@ -46,5 +53,28 @@ describe('assertNoLeaks', () => {
 
   it('hides leaks when printing', () => {
     expect(hideLeaks('to member@example.test')).toBe('to [leak]');
+  });
+});
+
+describe('pattern masking check', () => {
+  it('records each value the logger had to mask by pattern, but not field-name masks', () => {
+    // A capture of its own, so this test's deliberate hits don't reach the setup file's check.
+    const capture = startLogCapture();
+    logger.info({ email: 'member@bookorbit.test' }, 'field is fine');
+    expect(capture.patternHits).toEqual([]);
+    logger.info('raw member@bookorbit.test and bok_abcdefgh12345 in the message');
+    expect(capture.patternHits).toEqual(['apiKey', 'email']);
+  });
+
+  it('fails a capture with pattern hits unless masking was allowed', () => {
+    const capture = createLogCapture();
+    capture.patternHits.push('email', 'apiKey', 'email');
+    expect(() => {
+      assertNoPatternMasking(capture, 'This test');
+    }).toThrow(/This test logged a raw email, apiKey in a message/);
+    capture.patternMaskingAllowed = true;
+    expect(() => {
+      assertNoPatternMasking(capture, 'This test');
+    }).not.toThrow();
   });
 });

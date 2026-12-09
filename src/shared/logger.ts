@@ -16,6 +16,7 @@ import { PinoPretty } from 'pino-pretty';
 
 import { currentLogContext } from './log-context.js';
 import type { ScrubOptions } from './log-scrub.js';
+import type { PatternHit } from './log-scrub.js';
 import { randomHashSecret, scrubLine } from './log-scrub.js';
 import { parseFlag } from './parse-flag.js';
 
@@ -93,7 +94,11 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 }
 
 // The shared logger writes through this forwarder, so its destination can change at once.
-const sharedScrub: { hashSecret: string; knownSecrets: readonly string[] } = {
+const sharedScrub: {
+  hashSecret: string;
+  knownSecrets: readonly string[];
+  onPatternHit?: (kind: PatternHit) => void;
+} = {
   hashSecret: randomHashSecret(),
   knownSecrets: [],
 };
@@ -121,4 +126,12 @@ export function configureLogger(settings: LogSettings): void {
  */
 export function setLogDestination(destination: LogDestination): void {
   target = destination;
+}
+
+/**
+ * Calls `listener` whenever the shared logger masks a value by pattern rather than by field name
+ * (see ScrubOptions.onPatternHit). For the test setup; the bot itself never calls it.
+ */
+export function setPatternHitListener(listener: ((kind: PatternHit) => void) | undefined): void {
+  sharedScrub.onPatternHit = listener;
 }
