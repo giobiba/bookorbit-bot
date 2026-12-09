@@ -39,6 +39,7 @@ describe('readSeedWriteKey', () => {
     await expect(readSeedWriteKey('/nonexistent/seed-output.json')).rejects.toThrow(/npm run dev:seed/);
     const path = await seedFile(JSON.stringify({ apiKeys: { read: 'bok_r' } }));
     await expect(readSeedWriteKey(path)).rejects.toThrow(/no write API key/);
+    await expect(readSeedWriteKey(await seedFile('{not json'))).rejects.toThrow(/not valid JSON.*dev:reset/);
   });
 });
 

@@ -4,6 +4,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { FetchLike } from '../../bookorbit/safety.js';
+import { createSafeFetch } from '../../bookorbit/safety.js';
+
 /** The real BookOrbit's port on this PC. Integration tests never talk to it. */
 export const REAL_BOOKORBIT_PORT = 3000;
 const DEFAULT_DEV_PORT = 3100;
@@ -38,7 +41,12 @@ export async function readSeedWriteKey(path = SEED_OUTPUT_PATH): Promise<string>
   } catch {
     throw new Error(`No dev seed found at ${path}. Run \`npm run dev:up\` and \`npm run dev:seed\` first.`);
   }
-  const seed: unknown = JSON.parse(text);
+  let seed: unknown;
+  try {
+    seed = JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not valid JSON. Run \`npm run dev:reset\` to seed again.`);
+  }
   const key = (seed as { apiKeys?: { write?: unknown } } | null)?.apiKeys?.write;
   if (typeof key !== 'string' || key === '') {
     throw new Error(`${path} has no write API key. Run \`npm run dev:reset\` to seed again.`);
@@ -47,7 +55,10 @@ export async function readSeedWriteKey(path = SEED_OUTPUT_PATH): Promise<string>
 }
 
 /** Fails with a hint if the dev BookOrbit isn't answering. */
-export async function checkDevBookOrbitAnswers(url: string, fetchFn: typeof fetch = fetch): Promise<void> {
+export async function checkDevBookOrbitAnswers(
+  url: string,
+  fetchFn: FetchLike = createSafeFetch({ readOnly: true, dryRun: false }),
+): Promise<void> {
   let response: Response;
   try {
     response = await fetchFn(`${url}/api/v1/auth/setup-status`, { signal: AbortSignal.timeout(5000) });

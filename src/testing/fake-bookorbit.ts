@@ -1,4 +1,6 @@
-// An in-memory BookOrbit for tests: same interface as BookOrbitClient, no server. Its state is public,
+// An in-memory BookOrbit for tests: same interface as BookOrbitClient, no server. It is deliberately no
+// more lenient than the real API is assumed to be (#16 checks these against the dev server): emails
+// match exactly, and only pending requests can be cancelled. Its state is public,
 // so a test can set it up and check it directly:
 //
 //   const bookOrbit = new FakeBookOrbit();            // starts with sampleData()
@@ -62,7 +64,7 @@ export class FakeBookOrbit implements BookOrbitApi {
 
   findUserByEmail(email: string): Promise<User | undefined> {
     return this.#run('findUserByEmail', [email], () => {
-      const user = this.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      const user = this.users.find((u) => u.email === email);
       return user && toUser(user);
     });
   }
@@ -91,7 +93,13 @@ export class FakeBookOrbit implements BookOrbitApi {
   }
 
   updateBook(bookId: number, update: BookUpdate): Promise<Book> {
-    return this.#run('updateBook', [bookId, update], () => Object.assign(this.#book(bookId), update));
+    return this.#run('updateBook', [bookId, update], () => {
+      const book = this.#book(bookId);
+      // Like JSON over HTTP: fields left undefined are not sent, and unknown fields are ignored.
+      if (update.title !== undefined) book.title = update.title;
+      if (update.authors !== undefined) book.authors = [...update.authors];
+      return book;
+    });
   }
 
   deleteBook(bookId: number): Promise<void> {
@@ -117,6 +125,11 @@ export class FakeBookOrbit implements BookOrbitApi {
     return this.#run('cancelBookRequest', [requestId], () => {
       const request = this.requests.find((r) => r.id === requestId);
       if (!request) throw new BookOrbitNotFoundError('book request', requestId);
+      if (request.status !== 'pending') {
+        throw new Error(
+          `Book request ${requestId} is ${request.status}; only pending requests can be cancelled`,
+        );
+      }
       request.status = 'cancelled';
     });
   }
