@@ -2,8 +2,8 @@
 // selects and forms to the handler for their customId area.
 import type { Interaction } from 'discord.js';
 
-import { notImplemented } from '../shared/notImplemented.js';
+import { notImplementedAsync } from '../shared/not-implemented.js';
 
-export async function handleInteraction(_interaction: Interaction): Promise<void> {
-  notImplemented('handleInteraction (#2, #18)');
+export function handleInteraction(_interaction: Interaction): Promise<void> {
+  return notImplementedAsync('handleInteraction (#2, #18)');
 }

@@ -67,7 +67,9 @@ export function isChangingRequest(method: string, url: string): boolean {
 export function createSafeFetch(
   options: SafetyOptions,
   baseFetch: FetchLike = fetch,
-  log: (message: string) => void = (m) => console.warn(m),
+  log: (message: string) => void = (m) => {
+    console.warn(m);
+  },
 ): FetchLike {
   return async (input, init = {}) => {
     const url = input.toString();
@@ -78,7 +80,7 @@ export function createSafeFetch(
 
     if (options.dryRun) {
       const body = typeof init.body === 'string' ? init.body : init.body ? '[non-text body]' : '';
-      log(`[dry-run] would send ${method} ${url}${body ? ` ${body}` : ''}`);
+      log(`[dry-run] would send ${method} ${url}${body !== '' ? ` ${body}` : ''}`);
       return new Response(JSON.stringify({ dryRun: true, method, url }), {
         status: 202,
         headers: { 'content-type': 'application/json', 'x-bookorbit-dry-run': '1' },

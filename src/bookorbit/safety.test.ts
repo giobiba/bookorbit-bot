@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ReadOnlyModeError, createSafeFetch, isChangingRequest, parseFlag, safetyFromEnv } from './safety.js';
+import type { FetchLike } from './safety.js';
+import { createSafeFetch, isChangingRequest, parseFlag, ReadOnlyModeError, safetyFromEnv } from './safety.js';
 
 const BASE = 'http://localhost:3100/api/v1';
 
-function recorder() {
+function recorder(): { calls: string[]; fake: FetchLike } {
   const calls: string[] = [];
-  const fake = async (input: string | URL, init: RequestInit = {}) => {
-    calls.push(`${init.method ?? 'GET'} ${input}`);
-    return new Response('{}', { status: 200 });
+  const fake: FetchLike = (input, init = {}) => {
+    calls.push(`${init.method ?? 'GET'} ${input.toString()}`);
+    return Promise.resolve(new Response('{}', { status: 200 }));
   };
   return { calls, fake };
 }

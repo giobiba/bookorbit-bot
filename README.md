@@ -7,6 +7,7 @@ A Discord bot that integrates with my Bookorbit server.
 Early setup, in TypeScript with discord.js on Node 24 LTS. So far there is a throwaway dev BookOrbit to build
 against (`dev/`), the safety switches for the real server (`src/bookorbit/safety.ts`), and the project skeleton.
 Skeleton functions throw `NotImplementedError` naming the issue that will fill them in.
+Coding conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 

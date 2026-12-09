@@ -10,3 +10,8 @@ export class NotImplementedError extends Error {
 export function notImplemented(what: string): never {
   throw new NotImplementedError(what);
 }
+
+/** Like notImplemented, for functions that return a promise: it rejects instead of throwing. */
+export function notImplementedAsync(what: string): Promise<never> {
+  return Promise.reject(new NotImplementedError(what));
+}

@@ -1,6 +1,6 @@
 // Every button, select and form carries a customId of the form "<area>:<action>[:<arg>...]",
 // for example "panel:browse:2". The router picks a handler by area.
-import { notImplemented } from '../shared/notImplemented.js';
+import { notImplemented } from '../shared/not-implemented.js';
 
 export interface CustomId {
   area: string;
