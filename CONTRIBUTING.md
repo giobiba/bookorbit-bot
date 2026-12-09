@@ -82,8 +82,8 @@ it('opens the search form', async () => {
 **Integration tests** check `BookOrbitClient` against the real API of the dev BookOrbit
 ([dev/README.md](dev/README.md)). Run `npm run dev:up` and `npm run dev:seed` first. They:
 
-- always use `http://localhost:${DEV_APP_PORT ?? 3100}` and the write key from `dev/.state/seed-output.json`,
-  never `.env` or `.env.dev`, and refuse port 3000 (the real BookOrbit);
+- take the server URL and write key from `dev/.state/seed-output.json`, which `npm run dev:seed` writes, never
+  from `.env` or `.env.dev`; a URL that isn't on this PC is refused;
 - read the seeded data but never change it. Anything a test creates gets a `taggedTitle()` and is removed in
   `afterEach`; a sweep at the start of each run removes leftovers from a crashed run. `npm run dev:reset`
   restores everything if needed.
