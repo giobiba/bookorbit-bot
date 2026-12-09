@@ -27,8 +27,7 @@
     "dev:logs": "node dev/devenv.mjs logs",
     "dev:status": "node dev/devenv.mjs status",
     "log-tag": "node --import tsx src/shared/log-tag.ts",
-    "prepare": "husky",
-    "test:scripts": "node --test \"scripts/**/*.test.mjs\""
+    "prepare": "husky"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
