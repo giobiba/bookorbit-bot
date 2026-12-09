@@ -3,16 +3,16 @@ import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReadOnlyModeError } from '../bookorbit/safety.js';
-import { setLogDestination } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
 import { FAKE_GUILD_ID, FAKE_MEMBER, fakeButton, fakeSlashCommand } from '../testing/fake-interactions.js';
+import type { LogLine } from '../testing/log-capture.js';
+import { allowPatternMasking, captureLogs } from '../testing/log-capture.js';
 import { describeAction, runInteraction } from './router.js';
 
-let lines: Record<string, unknown>[] = [];
+let lines: LogLine[] = [];
 
 beforeEach(() => {
-  lines = [];
-  setLogDestination({ write: (l: string) => lines.push(JSON.parse(l) as Record<string, unknown>) });
+  lines = captureLogs();
 });
 
 describe('describeAction', () => {
@@ -70,6 +70,8 @@ describe('runInteraction', () => {
   });
 
   it('never shows an unexpected error to the member, only INTERNAL and a ref', async () => {
+    // The error text holds an email on purpose, to check it is masked in the log.
+    allowPatternMasking();
     const click = fakeButton({ customId: 'panel:browse' });
     await runInteraction(click.interaction, () =>
       Promise.reject(new Error('SQLITE_CORRUPT at /data/bot.db for a@example.com')),
