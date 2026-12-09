@@ -38,8 +38,11 @@ describe('FakeBookOrbit', () => {
 
   it('files and cancels requests for a user', async () => {
     const bookOrbit = new FakeBookOrbit();
-    const request = await bookOrbit.createBookRequest(SAMPLE.memberId, { title: 'Ulysses' });
-    expect(request).toEqual({ id: 2, userId: SAMPLE.memberId, title: 'Ulysses', status: 'pending' });
+    const request = await bookOrbit.createBookRequest(SAMPLE.memberId, {
+      title: 'Ulysses',
+      author: undefined,
+    });
+    expect(request).toStrictEqual({ id: 2, userId: SAMPLE.memberId, title: 'Ulysses', status: 'pending' });
 
     await bookOrbit.cancelBookRequest(request.id);
     expect(bookOrbit.requests.find((r) => r.id === request.id)?.status).toBe('cancelled');

@@ -80,12 +80,19 @@ export async function refuseRealBookOrbitPort(devUrl: string, envPath = REAL_ENV
   let text: string;
   try {
     text = await readFile(envPath, 'utf8');
-  } catch {
-    return;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw new Error(`Could not read ${envPath} to find the real BookOrbit's port`, { cause: err });
   }
   const realUrl = parseEnv(text).BOOKORBIT_URL;
-  if (realUrl === undefined || !URL.canParse(realUrl)) return;
-  if (portOf(new URL(realUrl)) === portOf(new URL(devUrl))) {
+  if (realUrl === undefined || realUrl.trim() === '') return;
+  const real = URL.canParse(realUrl) ? new URL(realUrl) : undefined;
+  if (real?.protocol !== 'http:' && real?.protocol !== 'https:') {
+    throw new Error(
+      `BOOKORBIT_URL in ${envPath} must be an http or https URL to check the real BookOrbit's port`,
+    );
+  }
+  if (portOf(real) === portOf(new URL(devUrl))) {
     throw new Error(
       `Refusing to run integration tests: ${devUrl} uses the same port as the real BookOrbit (BOOKORBIT_URL ` +
         `in ${envPath}). Check dev/.state/seed-output.json, or run \`npm run dev:reset\`.`,
@@ -121,7 +128,12 @@ export async function confirmDevBookOrbit(
       `The dev BookOrbit at ${dev.url} answered ${response.status}. Check \`npm run dev:logs\`.`,
     );
   }
-  const me = (await response.json()) as { username?: unknown };
+  let me: { username?: unknown };
+  try {
+    me = (await response.json()) as { username?: unknown };
+  } catch {
+    throw new Error(`Refusing to run integration tests: the server at ${dev.url} is not the dev BookOrbit.`);
+  }
   if (me.username !== dev.botUsername) {
     throw new Error(
       `Refusing to run integration tests: the key at ${dev.url} does not belong to the dev bot account ` +

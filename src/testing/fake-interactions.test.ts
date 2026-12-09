@@ -58,6 +58,7 @@ describe('fake interactions', () => {
       .setTitle('Search')
       .addLabelComponents(new LabelBuilder().setLabel('Title').setTextInputComponent(input));
     await interaction.showModal(modal);
+    expect(interaction.replied).toBe(true);
     await expect(interaction.editReply('x')).rejects.toThrow(/answered with a modal/);
     await expect(interaction.followUp('x')).rejects.toThrow(/answered with a modal/);
     await expect(interaction.reply('x')).rejects.toThrow(/already replied/);
@@ -70,6 +71,15 @@ describe('fake interactions', () => {
     expect(interaction.replied).toBe(false);
     await interaction.reply('ok');
     expect(replies).toEqual([{ kind: 'reply', payload: { content: 'ok' } }]);
+  });
+
+  it('refuse an edit after the reply was deleted, but allow a follow-up', async () => {
+    const { interaction } = fakeSlashCommand({ commandName: 'library' });
+    await interaction.deferReply();
+    await interaction.deleteReply();
+    expect(interaction.replied).toBe(false);
+    await expect(interaction.editReply('x')).rejects.toThrow(/Unknown Message/);
+    await interaction.followUp('still here');
   });
 
   it('refuse an edit before any reply', async () => {
