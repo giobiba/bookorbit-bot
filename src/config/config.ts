@@ -114,9 +114,6 @@ function clean(value: string | undefined, keepSpaces = false): string | undefine
   return keepSpaces ? value : value.trim();
 }
 
-/** The placeholders in .env.example: words with spaces or "...", such as <real bot token>. */
-const PLACEHOLDER = /^<[^<>@]*(?:\s|\.\.\.)[^<>@]*>$/;
-
 /** Hides user:password in a URL before it is echoed. */
 function hideUserinfo(value: string): string {
   return value.replace(/(\/\/)[^/@\s]*@/, '$1***@');
@@ -175,10 +172,6 @@ class EnvReader {
         this.fail(name, `${name}_FILE (${file}) is empty`);
         return undefined;
       }
-    }
-    if (value !== undefined && PLACEHOLDER.test(value)) {
-      this.fail(name, 'still the placeholder from .env.example');
-      return undefined;
     }
     return value;
   }
