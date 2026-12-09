@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 
 // The conventions behind these rules are listed in CONTRIBUTING.md.
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', 'mockups/', 'docs/', 'dev/'] },
+  { ignores: ['dist/', 'coverage/', 'node_modules/', 'mockups/', 'docs/', 'dev/'] },
   js.configs.recommended,
   comments.recommended,
   {
@@ -69,11 +69,6 @@ export default tseslint.config(
         { selector: ['objectLiteralProperty', 'typeProperty'], format: null },
       ],
     },
-  },
-  {
-    // node:test's test() returns a promise that the runner itself awaits.
-    files: ['src/**/*.test.ts'],
-    rules: { '@typescript-eslint/no-floating-promises': 'off' },
   },
   prettier,
 );

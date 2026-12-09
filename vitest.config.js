@@ -1,0 +1,36 @@
+// @ts-check
+import { defineConfig } from 'vitest/config';
+
+// Two projects (CONTRIBUTING.md, "Testing"):
+//   unit         every *.test.ts: logic and feature tests against fakes. `npm test`, and CI.
+//   integration  *.integration.test.ts against the throwaway dev BookOrbit (dev/README.md).
+//                `npm run test:integration` only, never in CI. Never against the real server.
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          include: ['src/**/*.test.ts'],
+          exclude: ['src/**/*.integration.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          include: ['src/**/*.integration.test.ts'],
+          globalSetup: ['src/testing/integration/global-setup.ts'],
+          // The tests share one server, so run the files one at a time.
+          fileParallelism: false,
+          testTimeout: 30_000,
+        },
+      },
+    ],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/testing/**'],
+      reporter: ['text', 'html', 'lcov'],
+    },
+  },
+});
