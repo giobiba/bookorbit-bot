@@ -89,3 +89,62 @@ it('opens the search form', async () => {
   restores everything if needed.
 
 `vitest.config.js` needs a default export, like `eslint.config.js`.
+
+## Git conventions
+
+These apply to everyone, Claude sessions included. `npm install` sets up git hooks (husky) that check commit
+messages and branch names; CI checks PR titles and branch names (#21).
+
+### Branches
+
+`<type>/<issue>-<slug>`, with the issue number zero-padded to 5 digits and a kebab-case slug:
+
+```text
+feat/00005-request-book
+fix/00003-search-timeout
+ci/00021-ci
+```
+
+Every branch starts from an issue; open one first if there isn't one.
+
+### Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`. The subject is imperative,
+starts lowercase and the whole header is at most 72 characters. The body, if any, explains why.
+
+```text
+feat(commands): add /library panel
+fix(bookorbit): retry on 502
+test: cover the request flow with the fakes
+```
+
+**Types** (shared with branch names): `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `ci`, `build`, `perf`,
+`revert`. There is no `style`: Prettier handles formatting.
+
+**Scopes** are optional, and must be one of: `bookorbit`, `commands`, `interactions`, `storage`, `shared`, `dev`,
+`deps`. A PR that adds a new `src/` folder adds its scope to `scripts/git-conventions.mjs`.
+
+Issue numbers go in the PR body, not in commits.
+
+### Pull requests
+
+- **One issue per PR.** The body starts with `Closes #N`; the PR template lays out the rest.
+- **Title:** a Conventional Commit header. PRs are squash-merged, so the title becomes the commit on `main`.
+- **Tests:** the template's Tests section lists unit, feature (Discord and BookOrbit fakes) and integration (dev
+  BookOrbit) tests. Tick each kind written, or say why it isn't needed.
+- **Target:** every PR targets `main`, never another branch.
+- **Dependent work:** only when the next issue needs code that hasn't merged yet. Branch from the parent's
+  branch, still target `main`, and open the PR as a **draft** whose body says `Depends on #N` at the top. Until
+  the parent merges, the draft's diff also shows the parent's changes, which is why it stays a draft. Chains are at
+  most 2 PRs long. Once the parent squash-merges, rebase onto `main`, force-push and mark the PR ready:
+  ```sh
+  git fetch origin
+  git rebase --onto origin/main <old parent tip> <your branch>
+  git push --force-with-lease
+  ```
+
+### Merging and `main`
+
+- Squash merge only; merge commits and rebase merging are turned off. Branches are deleted on merge.
+- Never push to `main` directly: every change goes through a PR. Branch protection needs a paid plan on a private
+  repo, so this is a convention, backed by the pre-push hook.
