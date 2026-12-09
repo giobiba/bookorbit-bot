@@ -66,3 +66,8 @@ logging:
 
 When something fails, the member sees a private message with a code (`BO-DOWN`, `NOT-LINKED`, …, listed in
 `src/shared/user-errors.ts`) and a ref such as `K7Q2XM`; search the logs for the ref to find the error.
+
+## Security and licence
+
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). Released under the
+[MIT licence](LICENSE).

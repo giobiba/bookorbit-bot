@@ -168,5 +168,20 @@ Issue numbers go in the PR body, not in commits.
 ### Merging and `main`
 
 - Squash merge only; merge commits and rebase merging are turned off. Branches are deleted on merge.
-- Never push to `main` directly: every change goes through a PR. Branch protection needs a paid plan on a private
-  repo, so this is a convention, backed by the pre-push hook.
+- Never push to `main` directly: every change goes through a PR. The `main` ruleset enforces this, blocks
+  force pushes and deletion, requires linear history and resolved review conversations; the pre-push hook
+  catches it earlier.
+- Dependabot branches (`dependabot/...`) are the one exception to the branch naming rule.
+
+## Public repo
+
+The repo is public, and so is everything in its history, issues and PRs. Never commit or post:
+
+- tokens, API keys, passwords or `.env` contents (the dev values in `dev/dev.env` are deliberately public);
+- real hostnames, IP addresses, Tailscale names (`*.ts.net`), domains or paths on your own machine: write
+  `<real-server-folder>` or `example.com` instead;
+- real emails or Discord names of members: use `example.com`/`example.test` addresses and made-up names;
+- links to private documents or sessions.
+
+Commit with your GitHub noreply address, and keep "Keep my email addresses private" on in GitHub's email
+settings. If something private gets pushed, rotate it first, then see [SECURITY.md](SECURITY.md).
