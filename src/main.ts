@@ -2,6 +2,7 @@
 import { notImplementedAsync } from './shared/not-implemented.js';
 
 export function main(): Promise<void> {
-  // Config and secrets: #15. Command registration: #17. Storage: #19. Logging: #20.
-  return notImplementedAsync('main (#15, #17, #19, #20)');
+  // Config and secrets: #15. Command registration: #17. Storage: #19. Logging (#20): call installCrashHandlers and
+  // watchDiscordClient from ./shared/crash-handlers.js first.
+  return notImplementedAsync('main (#15, #17, #19)');
 }

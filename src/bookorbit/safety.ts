@@ -8,6 +8,11 @@
 // Read-only wins over dry-run. Pair read-only with a BookOrbit API key created with "read" access,
 // so the server refuses writes too, even if this guard has a bug.
 
+import { logger } from '../shared/logger.js';
+import { parseFlag } from '../shared/parse-flag.js';
+
+export { parseFlag };
+
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 declare const safeFetchBrand: unique symbol;
@@ -41,15 +46,6 @@ const READ_ONLY_POSTS: RegExp[] = [
   /^\/libraries\/regex-metadata\/(validate|preview)$/,
 ];
 
-/** Parses an env flag. Unset or empty gives `fallback`; anything but a clear yes/no is an error. */
-export function parseFlag(value: string | undefined, name: string, fallback: boolean): boolean {
-  if (value === undefined || value.trim() === '') return fallback;
-  const v = value.trim().toLowerCase();
-  if (['1', 'true', 'yes', 'on'].includes(v)) return true;
-  if (['0', 'false', 'no', 'off'].includes(v)) return false;
-  throw new Error(`${name} must be true or false, got "${value}"`);
-}
-
 export function safetyFromEnv(env: NodeJS.ProcessEnv = process.env): SafetyOptions {
   return {
     // Fail safe: read-only unless someone deliberately turns it off.
@@ -73,7 +69,7 @@ export function createSafeFetch(
   options: SafetyOptions,
   baseFetch: FetchLike = fetch,
   log: (message: string) => void = (m) => {
-    console.warn(m);
+    logger.warn(m);
   },
 ): SafeFetch {
   const safeFetch: FetchLike = async (input, init = {}) => {

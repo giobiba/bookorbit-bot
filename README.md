@@ -41,3 +41,26 @@ for the separate Discord dev bot and the read-only and dry-run switches.
 ## Configuration
 
 Secrets such as the Discord bot token and Bookorbit server credentials go in a local `.env` file, which git ignores. Never commit them.
+
+## Logs
+
+The bot writes one JSON line per event to stdout. Docker keeps it; read it with `docker logs -f bookorbit-bot`
+(`--since 1h` to limit). Emails show as tags such as `[email:3f9a1c]` and secrets as `[apiKey]`/`[token]`; to
+find a member's lines, run `LOG_HASH_SECRET=... npm run log-tag -- member@example.com` and search for the tag.
+
+| Setting           | Default                      | Meaning                                                   |
+| ----------------- | ---------------------------- | --------------------------------------------------------- |
+| `LOG_LEVEL`       | `info`                       | `debug` adds BookOrbit calls; also `warn`, `error`, …     |
+| `LOG_PRETTY`      | on when stdout is a terminal | Readable lines instead of JSON.                           |
+| `LOG_HASH_SECRET` | random each start            | Key for email tags. Set it so tags match across restarts. |
+
+Docker does not rotate logs by default. In the bot's compose service, add:
+
+```yaml
+logging:
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+```
+
+When something fails, the member sees a private message with a code (`BO-DOWN`, `NOT-LINKED`, …, listed in
+`src/shared/user-errors.ts`) and a ref such as `K7Q2XM`; search the logs for the ref to find the error.

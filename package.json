@@ -25,7 +25,8 @@
     "dev:down": "node dev/devenv.mjs down",
     "dev:wipe": "node dev/devenv.mjs wipe",
     "dev:logs": "node dev/devenv.mjs logs",
-    "dev:status": "node dev/devenv.mjs status"
+    "dev:status": "node dev/devenv.mjs status",
+    "log-tag": "node --import tsx src/shared/log-tag.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
@@ -43,6 +44,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.28.1",
+    "pino": "^10.4.0",
+    "pino-pretty": "^13.2.0"
   }
 }
