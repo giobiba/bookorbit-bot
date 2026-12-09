@@ -281,10 +281,14 @@ export function renderIssueBody(plan) {
 
 /** Image geometry, in SVG pixels. */
 const BOX = { width: 124, height: 72 };
-const PITCH = { column: 141, row: 108 };
-const BAND = { top: 30, bottom: 14, gap: 12 };
+const COLUMN = 141;
+/** Vertical space between two rows of boxes, also across bands: band bottom + gap + band top. */
+const ROW_GAP = 56;
+const BAND = { top: 30, bottom: 14, gap: ROW_GAP - 30 - 14 };
 const MARGIN = { side: 12, top: 68 };
 const MIN_COLUMNS = 5;
+/** A phase whose first issue leads to this many issues in the phase puts its first issues on a row of their own. */
+const FAN_OUT_ROW = 3;
 
 /**
  * @typedef {{ x: number, y: number }} Point
@@ -293,91 +297,174 @@ const MIN_COLUMNS = 5;
  *   height: number,
  *   bands: { y: number, height: number, phase: Phase }[],
  *   boxes: Map<number, Point>,
- *   arrows: [number, number][],
+ *   arrows: string[],
  *   notes: Map<number, number[]>,
  * }} Layout
  */
 
 /**
- * Places the image: a band per phase, a row per in-phase rank, and each box in the free column nearest the
- * average of the columns of the boxes it is blocked by, so arrows stay short and mostly straight. Only edges
- * between neighbouring rows get an arrow; a longer one becomes a "+ #n" note on the later box, so no arrow
- * runs behind other boxes. Edges implied by a longer path are left out.
+ * The rows of a phase. Usually one row in build order, so chains read left to right; a phase whose first issues
+ * fan out to FAN_OUT_ROW or more issues (Foundation) puts those first issues on a row above the rest.
+ * @param {Phase} phase
+ * @param {[number, number][]} edges
+ * @returns {number[][]}
+ */
+export function phaseRows(phase, edges) {
+  const members = new Set(phase.issues.map((i) => i.number));
+  const local = edges.filter(([a, b]) => members.has(a) && members.has(b));
+  const roots = [...members].filter((n) => !local.some(([, b]) => b === n));
+  const fansOut = roots.some((r) => local.filter(([a]) => a === r).length >= FAN_OUT_ROW);
+  if (!fansOut || roots.length === members.size) {
+    return [[...members]];
+  }
+  return [roots, [...members].filter((n) => !roots.includes(n))];
+}
+
+/**
+ * Orders one row: an issue comes after the issues in the row it is blocked by. Among those ready, it prefers a
+ * child of the issue just placed (so chains stay together), then the one whose blockers above sit furthest left,
+ * then the longer chain still to come, then the lower number.
+ * @param {number[]} row
+ * @param {[number, number][]} edges
+ * @param {Map<number, number | undefined>} want the average column of each issue's blockers above, if any
+ * @returns {number[]}
+ */
+function orderRow(row, edges, want) {
+  const inRow = new Set(row);
+  const local = edges.filter(([a, b]) => inRow.has(a) && inRow.has(b));
+  /** @type {Map<number, number>} */
+  const depth = new Map();
+  const chain = (/** @type {number} */ n, /** @type {Set<number>} */ seen = new Set()) => {
+    const known = depth.get(n);
+    if (known !== undefined) {
+      return known;
+    }
+    seen.add(n);
+    const below = local.filter(([a, b]) => a === n && !seen.has(b)).map(([, b]) => chain(b, seen) + 1);
+    const result = Math.max(0, ...below);
+    depth.set(n, result);
+    return result;
+  };
+  /** @type {number[]} */
+  const out = [];
+  while (out.length < row.length) {
+    const ready = row.filter(
+      (n) => !out.includes(n) && local.every(([a, b]) => b !== n || out.includes(a) || a === n),
+    );
+    // A cycle leaves nothing ready: take the rest in number order.
+    const pool = ready.length > 0 ? ready : row.filter((n) => !out.includes(n));
+    const last = out.at(-1);
+    const isChild = (/** @type {number} */ n) => (local.some(([a, b]) => a === last && b === n) ? 0 : 1);
+    pool.sort(
+      (a, b) =>
+        isChild(a) - isChild(b) ||
+        (want.get(a) ?? Infinity) - (want.get(b) ?? Infinity) ||
+        chain(b) - chain(a) ||
+        a - b,
+    );
+    out.push(/** @type {number} */ (pool[0]));
+  }
+  return out;
+}
+
+/**
+ * Columns for an ordered row, left to right, as close as possible to each issue's wanted column. A row with no
+ * wishes is spread evenly across the width.
+ * @param {number[]} row
+ * @param {Map<number, number | undefined>} want
+ * @param {number} columns
+ * @returns {number[]}
+ */
+function placeRow(row, want, columns) {
+  const k = row.length;
+  if (row.every((n) => want.get(n) === undefined)) {
+    return row.map((_, i) => (k === 1 ? Math.floor((columns - 1) / 2) : Math.round((i * (columns - 1)) / (k - 1))));
+  }
+  const cost = (/** @type {number} */ i, /** @type {number} */ c) => {
+    const w = want.get(/** @type {number} */ (row[i]));
+    return w === undefined ? 0 : Math.abs(c - w);
+  };
+  // best[i][c]: lowest cost with issue i in column c; from[i][c]: the column of issue i - 1 then.
+  const best = row.map(() => Array.from({ length: columns }, () => Infinity));
+  const from = row.map(() => Array.from({ length: columns }, () => -1));
+  for (let c = 0; c < columns; c++) {
+    /** @type {number[]} */ (best[0])[c] = cost(0, c);
+  }
+  for (let i = 1; i < k; i++) {
+    for (let c = i; c < columns; c++) {
+      for (let p = i - 1; p < c; p++) {
+        const total = /** @type {number} */ (best[i - 1]?.[p]) + cost(i, c) + 0.01 * (c - p - 1);
+        if (total < /** @type {number} */ (best[i]?.[c])) {
+          /** @type {number[]} */ (best[i])[c] = total;
+          /** @type {number[]} */ (from[i])[c] = p;
+        }
+      }
+    }
+  }
+  const last = /** @type {number[]} */ (best[k - 1]);
+  let c = last.indexOf(Math.min(...last));
+  /** @type {number[]} */
+  const out = [];
+  for (let i = k - 1; i >= 0; i--) {
+    out[i] = c;
+    c = /** @type {number} */ (from[i]?.[c]);
+  }
+  return out;
+}
+
+/**
+ * Places the image: a band per phase, each with one or two rows (phaseRows), boxes in columns near the issues
+ * they are blocked by, and right-angle arrows. An arrow joins boxes in the same row or in neighbouring rows; a
+ * longer edge becomes a "+ #n" note on the later box. Edges implied by a longer path are left out.
  * @param {Plan} plan
  * @returns {Layout}
  */
 export function layout(plan) {
-  const rank = phaseRanks(plan.phases, plan.edges);
-  /** @type {Map<number, number[]>} */
-  const parents = new Map();
-  for (const [from, to] of plan.edges) {
-    parents.set(to, [...(parents.get(to) ?? []), from]);
-  }
-  const rows = plan.phases.map((phase) => {
-    /** @type {Issue[][]} */
-    const byRank = [];
-    for (const issue of phase.issues) {
-      const r = rank.get(issue.number) ?? 0;
-      byRank[r] = [...(byRank[r] ?? []), issue];
-    }
-    return byRank.filter((row) => row.length > 0);
-  });
+  const reduced = reduceEdges(plan.edges);
+  const rows = plan.phases.map((phase) => phaseRows(phase, plan.edges));
   const columns = Math.max(MIN_COLUMNS, ...rows.flat().map((row) => row.length));
   /** @type {Map<number, number>} */
   const rowOf = new Map();
-  rows.flat().forEach((row, index) => row.forEach((issue) => rowOf.set(issue.number, index)));
-  const adjacent = (/** @type {number} */ from, /** @type {number} */ to) =>
-    (rowOf.get(to) ?? 0) - (rowOf.get(from) ?? 0) === 1;
-  const reduced = reduceEdges(plan.edges);
-  const arrows = reduced.filter(([from, to]) => adjacent(from, to));
-  /** @type {Map<number, number[]>} */
-  const notes = new Map();
-  for (const [from, to] of reduced) {
-    if (!adjacent(from, to)) {
-      notes.set(to, [...(notes.get(to) ?? []), from]);
-    }
-  }
+  rows.flat().forEach((row, index) => row.forEach((n) => rowOf.set(n, index)));
+  const rowGap = (/** @type {number} */ a, /** @type {number} */ b) => (rowOf.get(b) ?? 0) - (rowOf.get(a) ?? 0);
 
   /** @type {Map<number, number>} */
   const columnOf = new Map();
-  for (const phaseRows of rows) {
-    for (const row of phaseRows) {
-      const wanted = row.map((issue) => {
-        const all = parents.get(issue.number) ?? [];
-        const near = all.filter((p) => adjacent(p, issue.number));
-        const placed = (near.length > 0 ? near : all).flatMap((p) => columnOf.get(p) ?? []);
-        return {
-          issue,
-          want: placed.length === 0 ? undefined : placed.reduce((a, b) => a + b, 0) / placed.length,
-        };
-      });
-      wanted.sort((a, b) => (a.want ?? Infinity) - (b.want ?? Infinity) || a.issue.number - b.issue.number);
-      const free = new Set(Array.from({ length: columns }, (_, i) => i));
-      for (const { issue, want } of wanted) {
-        // Nearest free column; between two equally near ones, the side with more free columns beyond it, so
-        // a fork from one box spreads into the open side of the row, and to the right when both sides are even.
-        const room = (/** @type {number} */ c) =>
-          [...free].filter((f) => (want === undefined || c >= want ? f > c : f < c)).length;
-        const choices = [...free].sort((a, b) =>
-          want === undefined
-            ? a - b
-            : Math.abs(a - want) - Math.abs(b - want) || room(b) - room(a) || b - a,
-        );
-        const column = /** @type {number} */ (choices[0]);
-        free.delete(column);
-        columnOf.set(issue.number, column);
-      }
-    }
-    // A phase that no arrow enters from another phase (Foundation, and Admin flows whose links are notes) is
-    // centred as a block.
-    const members = new Set(phaseRows.flat().map((i) => i.number));
-    const entered = arrows.some(([from, to]) => members.has(to) && !members.has(from));
-    const used = [...members].map((n) => columnOf.get(n) ?? 0);
-    if (!entered && used.length > 0) {
-      const shift = (columns - 1 - Math.min(...used) - Math.max(...used)) / 2;
-      for (const n of members) {
-        columnOf.set(n, (columnOf.get(n) ?? 0) + shift);
-      }
+  /**
+   * The average column of the given issues that are placed already.
+   * @param {number[]} issues
+   * @returns {number | undefined}
+   */
+  const average = (issues) => {
+    const placed = issues.flatMap((n) => columnOf.get(n) ?? []);
+    return placed.length === 0 ? undefined : placed.reduce((a, b) => a + b, 0) / placed.length;
+  };
+  /**
+   * @param {number[]} row
+   * @param {'parents' | 'children'} by
+   */
+  const layRow = (row, by) => {
+    /** @type {Map<number, number | undefined>} */
+    const want = new Map(
+      row.map((n) => [
+        n,
+        average(
+          by === 'parents'
+            ? reduced.filter(([a, b]) => b === n && rowGap(a, b) === 1).map(([a]) => a)
+            : reduced.filter(([a, b]) => a === n && rowGap(a, b) === 1).map(([, b]) => b),
+        ),
+      ]),
+    );
+    const ordered = orderRow(row, reduced, want);
+    placeRow(ordered, want, columns).forEach((c, i) => columnOf.set(/** @type {number} */ (ordered[i]), c));
+  };
+  for (const phaseRowsHere of rows) {
+    if (phaseRowsHere.length === 2) {
+      // The lower row first, then the first issues above the issues they lead to.
+      layRow(/** @type {number[]} */ (phaseRowsHere[1]), 'parents');
+      layRow(/** @type {number[]} */ (phaseRowsHere[0]), 'children');
+    } else {
+      layRow(/** @type {number[]} */ (phaseRowsHere[0]), 'parents');
     }
   }
 
@@ -385,30 +472,150 @@ export function layout(plan) {
   const bands = [];
   /** @type {Map<number, Point>} */
   const boxes = new Map();
+  /** @type {number[]} */
+  const rowY = [];
   let y = MARGIN.top;
   plan.phases.forEach((phase, index) => {
-    const phaseRows = rows[index] ?? [];
-    const height = BAND.top + phaseRows.length * PITCH.row - (PITCH.row - BOX.height) + BAND.bottom;
+    const here = rows[index] ?? [];
+    const height = BAND.top + here.length * BOX.height + (here.length - 1) * ROW_GAP + BAND.bottom;
     bands.push({ y, height, phase });
-    phaseRows.forEach((row, r) => {
-      for (const issue of row) {
-        const column = columnOf.get(issue.number) ?? 0;
-        boxes.set(issue.number, {
-          x: MARGIN.side + 16 + column * PITCH.column,
-          y: y + BAND.top + r * PITCH.row,
-        });
+    here.forEach((row, r) => {
+      const top = y + BAND.top + r * (BOX.height + ROW_GAP);
+      rowY.push(top);
+      for (const n of row) {
+        boxes.set(n, { x: MARGIN.side + 16 + (columnOf.get(n) ?? 0) * COLUMN, y: top });
       }
     });
     y += height + BAND.gap;
   });
+
+  const drawn = reduced.filter(([a, b]) => rowGap(a, b) === 0 || rowGap(a, b) === 1);
+  /** @type {Map<number, number[]>} */
+  const notes = new Map();
+  for (const [a, b] of reduced) {
+    if (!drawn.some(([x, z]) => x === a && z === b)) {
+      notes.set(b, [...(notes.get(b) ?? []), a]);
+    }
+  }
   return {
-    width: 2 * MARGIN.side + 32 + (columns - 1) * PITCH.column + BOX.width,
+    width: 2 * MARGIN.side + 32 + (columns - 1) * COLUMN + BOX.width,
     height: y - BAND.gap + MARGIN.side,
     bands,
     boxes,
-    arrows,
+    arrows: routeArrows(drawn, boxes, rowOf, rowY),
     notes,
   };
+}
+
+/**
+ * Right-angle arrows. Neighbours in a row are joined side to side; issues further apart in a row by a path
+ * over the top of the row (under it when that lane is taken). Between rows, an arrow leaves the bottom of its
+ * box, runs along a lane in the gap (one lane per box it leaves from) and drops into the top of the next box,
+ * where arrows arriving together are spread apart.
+ * @param {[number, number][]} edges
+ * @param {Map<number, Point>} boxes
+ * @param {Map<number, number>} rowOf
+ * @param {number[]} rowY
+ * @returns {string[]}
+ */
+function routeArrows(edges, boxes, rowOf, rowY) {
+  const at = (/** @type {number} */ n) => /** @type {Point} */ (boxes.get(n));
+  const mid = (/** @type {number} */ n) => at(n).x + BOX.width / 2;
+  /** @type {string[]} */
+  const paths = [];
+
+  // Arrows that enter a box from above: from the next row up, and the over-the-top paths in its own row.
+  const sameRow = edges.filter(([a, b]) => rowOf.get(a) === rowOf.get(b));
+  const between = (/** @type {number} */ a, /** @type {number} */ b) =>
+    [...boxes.keys()].some(
+      (n) => rowOf.get(n) === rowOf.get(a) && at(n).x > Math.min(at(a).x, at(b).x) && at(n).x < Math.max(at(a).x, at(b).x),
+    );
+  const sideBySide = sameRow.filter(([a, b]) => !between(a, b));
+  const around = sameRow.filter(([a, b]) => between(a, b));
+  const down = edges.filter(([a, b]) => (rowOf.get(b) ?? 0) - (rowOf.get(a) ?? 0) === 1);
+
+  for (const [a, b] of sideBySide) {
+    const leftToRight = at(a).x < at(b).x;
+    const y = at(a).y + BOX.height / 2;
+    const x1 = leftToRight ? at(a).x + BOX.width : at(a).x;
+    const x2 = leftToRight ? at(b).x : at(b).x + BOX.width;
+    paths.push(`M${x1} ${y}H${x2}`);
+  }
+
+  // Lanes over and under a row, nearest first; a span takes the first lane in its row that it doesn't overlap.
+  /** @type {{ row: number, lo: number, hi: number, side: 'over' | 'under', level: number }[]} */
+  const lanes = [];
+  for (const [a, b] of around) {
+    const row = rowOf.get(a) ?? 0;
+    const lo = Math.min(at(a).x, at(b).x);
+    const hi = Math.max(at(a).x, at(b).x);
+    for (let i = 0; ; i++) {
+      const side = i % 2 === 0 ? 'over' : 'under';
+      const level = Math.floor(i / 2);
+      const clash = lanes.some((l) => l.row === row && l.side === side && l.level === level && l.lo < hi && lo < l.hi);
+      if (!clash) {
+        lanes.push({ row, lo, hi, side, level });
+        break;
+      }
+    }
+  }
+  around.forEach(([a, b], i) => {
+    const { side, level } = lanes[i] ?? { side: 'over', level: 0 };
+    const x1 = mid(a) + 16;
+    const x2 = mid(b) + (at(b).x > at(a).x ? 16 : -16);
+    const offset = 12 + 8 * level;
+    if (side === 'over') {
+      paths.push(`M${x1} ${at(a).y}V${at(a).y - offset}H${x2}V${at(b).y}`);
+    } else {
+      const bottom = at(a).y + BOX.height;
+      paths.push(`M${x1} ${bottom}V${bottom + offset}H${x2}V${bottom}`);
+    }
+  });
+
+  // Spread the arrows that arrive at the same box top, ordered by where they come from.
+  /** @type {Map<number, number[]>} */
+  const arriving = new Map();
+  for (const [a, b] of down) {
+    arriving.set(b, [...(arriving.get(b) ?? []), a]);
+  }
+  /** @type {Map<string, number>} */
+  const entryX = new Map();
+  for (const [b, sources] of arriving) {
+    sources.sort((p, q) => mid(p) - mid(q));
+    // A source straight above keeps the middle; otherwise the arrows are centred on the box.
+    const straight = sources.findIndex((a) => Math.abs(mid(a) - mid(b)) < 0.5);
+    const centre = straight === -1 ? (sources.length - 1) / 2 : straight;
+    sources.forEach((a, i) => entryX.set(`${a}>${b}`, mid(b) + (i - centre) * 16));
+  }
+  // One lane per source box in each gap, so arrows from different boxes never share a horizontal line.
+  /** @type {Map<number, number[]>} */
+  const sourcesByGap = new Map();
+  for (const [a, b] of down) {
+    if (Math.abs(mid(a) - (entryX.get(`${a}>${b}`) ?? 0)) > 0.5) {
+      const gap = rowOf.get(a) ?? 0;
+      const list = sourcesByGap.get(gap) ?? [];
+      if (!list.includes(a)) {
+        sourcesByGap.set(gap, [...list, a]);
+      }
+    }
+  }
+  for (const [a, b] of down) {
+    const x1 = mid(a);
+    const x2 = entryX.get(`${a}>${b}`) ?? mid(b);
+    const y1 = at(a).y + BOX.height;
+    const y2 = at(b).y;
+    if (Math.abs(x1 - x2) <= 0.5) {
+      paths.push(`M${x1} ${y1}V${y2}`);
+      continue;
+    }
+    const gap = rowOf.get(a) ?? 0;
+    const sources = [...(sourcesByGap.get(gap) ?? [])].sort((p, q) => mid(p) - mid(q));
+    const lane = sources.indexOf(a);
+    const top = (rowY[gap] ?? 0) + BOX.height;
+    const y = top + ((lane + 1) * (y2 - top)) / (sources.length + 1);
+    paths.push(`M${x1} ${y1}V${y}H${x2}V${y2}`);
+  }
+  return paths;
 }
 
 /**
@@ -472,22 +679,7 @@ const escapeXml = (text) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * An arrow from the bottom of one box to the top of another, as a vertical S-curve.
- * @param {Point} from
- * @param {Point} to
- * @returns {string}
- */
-function arrowPath(from, to) {
-  const x1 = from.x + BOX.width / 2;
-  const y1 = from.y + BOX.height;
-  const x2 = to.x + BOX.width / 2;
-  const y2 = to.y;
-  const bend = Math.max(18, Math.min(40, (y2 - y1) / 2));
-  return `M${x1} ${y1}C${x1} ${y1 + bend} ${x2} ${y2 - bend} ${x2} ${y2}`;
-}
-
-/**
- * The README image as SVG: phases as bands, issues as boxes, curved arrows for "blocked by". Closed issues are
+ * The README image as SVG: phases as bands, issues as boxes, right-angle arrows for "blocked by". Closed issues are
  * green, open release points blue, and a phase whose issues are all closed gets a green outline and tag.
  * @param {Plan} plan
  * @param {'light' | 'dark'} theme
@@ -526,12 +718,8 @@ export function renderSvg(plan, theme) {
     );
   }
   out.push(`<g fill="none" stroke="${c.edge}" stroke-width="1.25">`);
-  for (const [from, to] of place.arrows) {
-    const a = place.boxes.get(from);
-    const b = place.boxes.get(to);
-    if (a !== undefined && b !== undefined) {
-      out.push(`<path d="${arrowPath(a, b)}" marker-end="url(#arrow)"/>`);
-    }
+  for (const d of place.arrows) {
+    out.push(`<path d="${d}" marker-end="url(#arrow)"/>`);
   }
   out.push('</g>');
   for (const issue of all) {
