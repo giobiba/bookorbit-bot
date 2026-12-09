@@ -1,12 +1,12 @@
 // Runs once before `npm run test:integration` (vitest.config.js): finds the dev BookOrbit from its
-// seed file, and sweeps up what a crashed earlier run left behind.
+// seed file, confirms it is that server and not the real one, and sweeps up what a crashed earlier run left behind.
 import type { TestProject } from 'vitest/node';
 
 import { BookOrbitClient } from '../../bookorbit/client.js';
 import { createSafeFetch } from '../../bookorbit/safety.js';
 import { NotImplementedError } from '../../shared/not-implemented.js';
 import type { DevBookOrbit } from './dev-bookorbit.js';
-import { checkDevBookOrbitAnswers, readDevSeed } from './dev-bookorbit.js';
+import { confirmDevBookOrbit, readDevSeed } from './dev-bookorbit.js';
 import { sweepLeftovers } from './leftovers.js';
 
 declare module 'vitest' {
@@ -16,8 +16,10 @@ declare module 'vitest' {
 }
 
 export async function setup(project: TestProject): Promise<void> {
-  const { url, apiKey } = await readDevSeed();
-  await checkDevBookOrbitAnswers(url);
+  const dev = await readDevSeed();
+  // Before anything is sent with write access: is this really the dev server?
+  await confirmDevBookOrbit(dev);
+  const { url, apiKey } = dev;
 
   // Writes are on: this is the throwaway server, and the tests need them.
   const client = new BookOrbitClient({
@@ -35,5 +37,5 @@ export async function setup(project: TestProject): Promise<void> {
     console.warn(`[integration] leftover sweep skipped: ${err.message}`);
   }
 
-  project.provide('devBookOrbit', { url, apiKey });
+  project.provide('devBookOrbit', dev);
 }
