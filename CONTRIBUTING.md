@@ -88,6 +88,12 @@ it('opens the search form', async () => {
   refuse a second reply. If a handler needs a member the fakes don't have yet, add it to
   `fake-interactions.ts`.
 - Timers (the Undo window, link-code expiry): use `vi.useFakeTimers()` and `vi.advanceTimersByTimeAsync()`.
+- Logs: during tests the shared logger writes to memory, not the screen. `captureLogs()`
+  (`src/testing/log-capture.ts`) gives the current test's lines as pino objects (`level` 30 info, 40 warn,
+  50 error), already masked. A failing test prints its lines.
+- Every test fails if anything it logs holds a raw email, a BookOrbit API key or the Discord token
+  (`src/testing/setup/logs.ts`, using `findLeaks` from `src/shared/log-scrub.ts`). No test has to ask for
+  this check.
 
 **Integration tests** check `BookOrbitClient` against the real API of the dev BookOrbit
 ([dev/README.md](dev/README.md)). Run `npm run dev:up` and `npm run dev:seed` first. They:

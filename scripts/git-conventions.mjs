@@ -7,7 +7,7 @@ export const TYPES = ['feat', 'fix', 'test', 'docs', 'refactor', 'chore', 'ci', 
 export const SCOPES = ['bookorbit', 'commands', 'interactions', 'storage', 'shared', 'dev', 'deps'];
 
 /** Branches opened before the conventions; remove each one once its PR merges. */
-export const LEGACY_BRANCHES = ['test/vitest-setup-23', 'feat/logging-20', 'test/log-capture-23'];
+export const LEGACY_BRANCHES = ['test/log-capture-23'];
 
 export const BRANCH_PATTERN = new RegExp(`^(${TYPES.join('|')})/\\d{5}-[a-z0-9]+(-[a-z0-9]+)*$`);
 
