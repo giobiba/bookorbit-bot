@@ -105,10 +105,21 @@ export class ConfigError extends Error {
 
 const isSecret = (name: string): boolean => (SECRET_VARS as readonly string[]).includes(name);
 
-/** Trimmed value, or undefined when unset or blank (an empty `NAME=` line in .env counts as unset). */
-function clean(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed === undefined || trimmed === '' ? undefined : trimmed;
+/**
+ * The value, or undefined when unset or blank (an empty `NAME=` line in .env counts as unset). Trimmed,
+ * except with `keepSpaces`: a secret may really start or end with a space.
+ */
+function clean(value: string | undefined, keepSpaces = false): string | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  return keepSpaces ? value : value.trim();
+}
+
+/** The placeholders in .env.example: words with spaces or "...", such as <real bot token>. */
+const PLACEHOLDER = /^<[^<>@]*(?:\s|\.\.\.)[^<>@]*>$/;
+
+/** Hides user:password in a URL before it is echoed. */
+function hideUserinfo(value: string): string {
+  return value.replace(/(\/\/)[^/@\s]*@/, '$1***@');
 }
 
 /** Reads variables and records every problem instead of stopping at the first. */
@@ -145,15 +156,17 @@ class EnvReader {
   }
 
   #read(name: string): string | undefined {
-    let value = clean(this.env[name]);
-    const file = isSecret(name) ? clean(this.env[`${name}_FILE`]) : undefined;
+    const secret = isSecret(name);
+    let value = clean(this.env[name], secret);
+    const file = secret ? clean(this.env[`${name}_FILE`]) : undefined;
     if (file !== undefined) {
       if (value !== undefined) {
         this.fail(name, `set ${name} or ${name}_FILE, not both`);
         return undefined;
       }
       try {
-        value = clean(this.readFile(file));
+        // Only the file's trailing newline goes: the rest is the secret as written.
+        value = clean(this.readFile(file).replace(/(?:\r?\n)+$/, ''), true);
       } catch {
         this.fail(name, `cannot read ${name}_FILE (${file})`);
         return undefined;
@@ -163,7 +176,7 @@ class EnvReader {
         return undefined;
       }
     }
-    if (value !== undefined && /^<.*>$/.test(value)) {
+    if (value !== undefined && PLACEHOLDER.test(value)) {
       this.fail(name, 'still the placeholder from .env.example');
       return undefined;
     }
@@ -176,7 +189,7 @@ class EnvReader {
     if (raw === undefined) return undefined;
     const result = schema.safeParse(raw);
     if (result.success) return result.data;
-    this.fail(name, `must be ${expected}${isSecret(name) ? '' : `, got "${raw}"`}`);
+    this.fail(name, `must be ${expected}${isSecret(name) ? '' : `, got "${hideUserinfo(raw)}"`}`);
     return undefined;
   }
 
@@ -211,8 +224,16 @@ class EnvReader {
 
 const text = z.string().min(1);
 const snowflake = z.string().regex(/^\d{17,20}$/);
-const httpUrl = z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, ''));
-const port = z.coerce.number<string>().int().min(1).max(65_535);
+// A base URL: paths are appended to it, so no query, fragment or user:password.
+const httpUrl = z
+  .url({ protocol: /^https?$/ })
+  .refine((u) => {
+    const { search, hash, username, password } = new URL(u);
+    return search === '' && hash === '' && username === '' && password === '';
+  })
+  .transform((u) => u.replace(/\/+$/, ''));
+// Digits only: Number() would also take 1e3 or 0x1d1.
+const port = z.string().regex(/^\d+$/).pipe(z.coerce.number<string>().int().min(1).max(65_535));
 const sender = z.string().regex(/[^\s@<>]+@[^\s@<>]+/);
 const logLevel = z
   .string()
@@ -269,11 +290,15 @@ export function loadConfig(env: NodeJS.ProcessEnv, options: LoadConfigOptions = 
   const clientId = r.required('DISCORD_CLIENT_ID', snowflake, 'a Discord application id (17 to 20 digits)');
   const guildId = r.optional('DISCORD_GUILD_ID', snowflake, 'a Discord server id (17 to 20 digits)');
 
-  const url = r.required('BOOKORBIT_URL', httpUrl, 'an http(s) URL such as http://bookorbit:3000');
+  const url = r.required(
+    'BOOKORBIT_URL',
+    httpUrl,
+    'an http(s) URL with no query or user:password, such as http://bookorbit:3000',
+  );
   const publicUrl = r.optional(
     'BOOKORBIT_PUBLIC_URL',
     httpUrl,
-    'an http(s) URL such as https://books.example.com',
+    'an http(s) URL with no query or user:password, such as https://books.example.com',
   );
   const apiKey = r.required('BOOKORBIT_API_KEY', text, 'an API key');
   // Fail safe: read-only unless someone deliberately turns it off.
@@ -291,7 +316,8 @@ export function loadConfig(env: NodeJS.ProcessEnv, options: LoadConfigOptions = 
   // Node types isTTY as boolean, but it is undefined when stdout is not a terminal.
   const stdoutIsTty = options.stdoutIsTty ?? (process.stdout.isTTY as boolean | undefined) === true;
   const pretty = r.flag('LOG_PRETTY', stdoutIsTty) ?? false;
-  const hashSecret = r.optional('LOG_HASH_SECRET', text, 'a secret') ?? randomHashSecret();
+  const configuredHashSecret = r.optional('LOG_HASH_SECRET', text, 'a secret');
+  const hashSecret = configuredHashSecret ?? randomHashSecret();
 
   if (
     r.problems.length > 0 ||
@@ -303,7 +329,12 @@ export function loadConfig(env: NodeJS.ProcessEnv, options: LoadConfigOptions = 
     throw new ConfigError(r.problems);
   }
 
-  const knownSecrets = [token, apiKey, ...(smtp?.auth ? [smtp.auth.password] : [])];
+  const knownSecrets = [
+    token,
+    apiKey,
+    ...(smtp?.auth ? [smtp.auth.password] : []),
+    ...(configuredHashSecret !== undefined ? [configuredHashSecret] : []),
+  ];
   return deepFreeze({
     discord: { token, clientId, ...(guildId !== undefined && { guildId }) },
     bookorbit: { url, ...(publicUrl !== undefined && { publicUrl }), apiKey, safety: { readOnly, dryRun } },

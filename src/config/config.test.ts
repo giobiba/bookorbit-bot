@@ -87,7 +87,12 @@ describe('loadConfig', () => {
       },
       undoWindowMs: 90 * 60_000,
       databasePath: '/app/data/bot.sqlite',
-      log: { level: 'debug', pretty: true, hashSecret: 'hash', knownSecrets: [TOKEN, KEY, 'smtp-pass'] },
+      log: {
+        level: 'debug',
+        pretty: true,
+        hashSecret: 'hash',
+        knownSecrets: [TOKEN, KEY, 'smtp-pass', 'hash'],
+      },
     });
   });
 
@@ -110,7 +115,7 @@ describe('loadConfig', () => {
     expect(problems({ BOOKORBIT_URL: 'localhost:3000', UNDO_WINDOW: '8d' })).toEqual([
       'DISCORD_BOT_TOKEN: required',
       'DISCORD_CLIENT_ID: required',
-      'BOOKORBIT_URL: must be an http(s) URL such as http://bookorbit:3000, got "localhost:3000"',
+      'BOOKORBIT_URL: must be an http(s) URL with no query or user:password, such as http://bookorbit:3000, got "localhost:3000"',
       'BOOKORBIT_API_KEY: required',
       'UNDO_WINDOW: must be a duration from 1m to 7d, such as 30m, 1h or 2d, got "8d"',
     ]);
@@ -145,6 +150,49 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('only takes the .env.example placeholder shape as a placeholder', () => {
+    const config = load({ ...MINIMAL, ...SMTP, SMTP_FROM: '<bot@example.com>', BOOKORBIT_API_KEY: '<key>' });
+    expect(config.smtp?.from).toBe('<bot@example.com>');
+    expect(config.bookorbit.apiKey).toBe('<key>');
+  });
+
+  it('keeps spaces that are part of a secret, and trims other values', () => {
+    const config = load({
+      ...MINIMAL,
+      ...SMTP,
+      SMTP_HOST: ' localhost ',
+      SMTP_USER: 'bot',
+      SMTP_PASSWORD: ' pass ',
+    });
+    expect(config.smtp).toMatchObject({ host: 'localhost', auth: { user: 'bot', password: ' pass ' } });
+  });
+
+  it.each(['1e3', '0x1d1', '25.0', '0', '65536'])('rejects SMTP_PORT=%s', (value) => {
+    expect(problems({ ...MINIMAL, ...SMTP, SMTP_PORT: value })).toEqual([
+      expect.stringMatching(/^SMTP_PORT: must be a port number/),
+    ]);
+  });
+
+  it.each(['http://bookorbit:3000/?x=1', 'http://bookorbit:3000/#top', 'http://bot:pw@bookorbit:3000'])(
+    'rejects BOOKORBIT_URL=%s',
+    (value) => {
+      expect(problems({ ...MINIMAL, BOOKORBIT_URL: value })).toEqual([
+        expect.stringMatching(/^BOOKORBIT_URL: must be an http\(s\) URL/),
+      ]);
+    },
+  );
+
+  it('hides user:password when it echoes a URL', () => {
+    const [problem] = problems({ ...MINIMAL, BOOKORBIT_URL: 'http://bot:hunter2@bookorbit:3000' });
+    expect(problem).toContain('got "http://***@bookorbit:3000"');
+    expect(problem).not.toContain('hunter2');
+  });
+
+  it('masks a configured LOG_HASH_SECRET in logs, but not a random one', () => {
+    expect(load({ ...MINIMAL, LOG_HASH_SECRET: 'hash' }).log.knownSecrets).toEqual([TOKEN, KEY, 'hash']);
+    expect(load(MINIMAL).log.knownSecrets).toEqual([TOKEN, KEY]);
+  });
+
   it('never echoes a secret value', () => {
     const all = problems({
       ...MINIMAL,
@@ -169,6 +217,7 @@ describe('secrets from files', () => {
   const files: Partial<Record<string, string>> = {
     '/run/secrets/token': `${TOKEN}\n`,
     '/run/secrets/empty': '\n',
+    '/run/secrets/spaced': ' pass \r\n',
   };
   const readFile = (path: string): string => {
     const content = files[path];
@@ -181,6 +230,11 @@ describe('secrets from files', () => {
   it('reads NAME_FILE and trims the trailing newline', () => {
     const config = load({ ...noToken, DISCORD_BOT_TOKEN_FILE: '/run/secrets/token' }, withFiles);
     expect(config.discord.token).toBe(TOKEN);
+  });
+
+  it('keeps spaces in a file secret, dropping only the trailing newline', () => {
+    const env = { ...MINIMAL, ...SMTP, SMTP_USER: 'bot', SMTP_PASSWORD_FILE: '/run/secrets/spaced' };
+    expect(load(env, withFiles).smtp?.auth?.password).toBe(' pass ');
   });
 
   it('refuses both NAME and NAME_FILE', () => {
@@ -259,7 +313,7 @@ describe('SMTP', () => {
       'SMTP_PORT: must be a port number (1 to 65535), got "abc"',
       'SMTP_USER / SMTP_PASSWORD: set both or neither',
     ]);
-    expect(problems({ ...MINIMAL, ...SMTP, SMTP_USER: 'bot', SMTP_PASSWORD: '<password>' })).toEqual([
+    expect(problems({ ...MINIMAL, ...SMTP, SMTP_USER: 'bot', SMTP_PASSWORD: '<smtp password>' })).toEqual([
       'SMTP_PASSWORD: still the placeholder from .env.example',
     ]);
   });

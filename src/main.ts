@@ -5,8 +5,8 @@ import { formatDuration } from './shared/duration.js';
 import { configureLogger, logger } from './shared/logger.js';
 import { notImplementedAsync } from './shared/not-implemented.js';
 
-/** Throws a ConfigError, before anything starts, when the environment is invalid. */
-export function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+/** Rejects with a ConfigError, before anything starts, when the environment is invalid. */
+export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const config = loadConfig(env);
   installCrashHandlers(logger);
   configureLogger(config.log);
@@ -16,5 +16,5 @@ export function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   for (const note of disabledFeatures(config)) logger.warn(note);
 
   // Storage: #19. Command registration and Discord login, then watchDiscordClient(client, logger): #17.
-  return notImplementedAsync('main (#17, #19)');
+  await notImplementedAsync('main (#17, #19)');
 }

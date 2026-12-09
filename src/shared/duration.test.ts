@@ -11,14 +11,18 @@ describe('parseDuration', () => {
     ['1h30m', 90 * MIN],
     ['2d', 2 * 24 * 60 * MIN],
     [' 1H 30M ', 90 * MIN],
+    ['1d 2h  3m', (24 * 60 + 2 * 60 + 3) * MIN],
     ['90m', 90 * MIN],
   ])('reads %j', (text, ms) => {
     expect(parseDuration(text)).toBe(ms);
   });
 
-  it.each(['', '0m', '1', 'h', '30s', '1.5h', '-1h', '1w', 'soon'])('rejects %j', (text) => {
-    expect(parseDuration(text)).toBeUndefined();
-  });
+  it.each(['', '0m', '1', 'h', '1 0m', '1h3 0m', '30s', '1.5h', '-1h', '1w', 'soon'])(
+    'rejects %j',
+    (text) => {
+      expect(parseDuration(text)).toBeUndefined();
+    },
+  );
 });
 
 describe('formatDuration', () => {

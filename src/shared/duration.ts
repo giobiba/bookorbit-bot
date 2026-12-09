@@ -9,7 +9,11 @@ const PART = /(\d+)([mhd])/g;
 
 /** Parses "1h30m" into milliseconds. Returns undefined for anything else, including "0m". */
 export function parseDuration(text: string): number | undefined {
-  const compact = text.trim().toLowerCase().replaceAll(' ', '');
+  // Spaces may separate parts ("1h 30m"), never split a number ("1 0m").
+  const compact = text
+    .trim()
+    .toLowerCase()
+    .replace(/(?<=[mhd])\s+(?=\d)/g, '');
   if (!DURATION.test(compact)) return undefined;
   let total = 0;
   for (const [, amount, unit] of compact.matchAll(PART)) {
