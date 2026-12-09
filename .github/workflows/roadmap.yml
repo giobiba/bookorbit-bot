@@ -1,6 +1,6 @@
-# Redraws the roadmap whenever an issue changes: the Roadmap issue (label `roadmap`) gets the Mermaid graph, and
-# roadmap.png is rendered and pushed to the `roadmap` branch, which README.md shows. That branch holds only the
-# image and is outside the `main` ruleset, so no deploy key or bypass is needed. See scripts/roadmap.mjs.
+# Redraws the roadmap whenever an issue changes: the Roadmap issue (label `roadmap`) gets a Mermaid graph, and
+# roadmap.svg and roadmap-dark.svg are pushed to the `roadmap` branch, which README.md shows. That branch holds
+# only the images and is outside the `main` ruleset, so no deploy key or bypass is needed. See scripts/roadmap.mjs.
 name: Roadmap
 
 on:
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   roadmap:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,27 +32,22 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Update the Roadmap issue
-        run: node scripts/roadmap.mjs --mermaid "$RUNNER_TEMP/roadmap.mmd"
+      - name: Update the Roadmap issue and draw the images
+        run: |
+          mkdir -p "$RUNNER_TEMP/image"
+          node scripts/roadmap.mjs --svg "$RUNNER_TEMP/image"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
 
-      - name: Render roadmap.png
+      - name: Push the images to the roadmap branch
         run: |
-          echo '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
-          npx --yes @mermaid-js/mermaid-cli@11 -p "$RUNNER_TEMP/puppeteer.json" \
-            -i "$RUNNER_TEMP/roadmap.mmd" -o "$RUNNER_TEMP/roadmap.png" -b white -s 2
-
-      - name: Push roadmap.png to the roadmap branch
-        run: |
-          cd "$RUNNER_TEMP"
-          git init -q -b roadmap image && cd image
-          cp ../roadmap.png .
+          cd "$RUNNER_TEMP/image"
+          git init -q -b roadmap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add roadmap.png
-          git commit -q -m "docs: update the roadmap image"
+          git add roadmap.svg roadmap-dark.svg
+          git commit -q -m "docs: update the roadmap images"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push -q --force origin roadmap
         env:
