@@ -340,25 +340,38 @@ export function layout(plan) {
 
   /** @type {Map<number, number>} */
   const columnOf = new Map();
-  for (const row of rows.flat()) {
-    const wanted = row.map((issue) => {
-      const all = parents.get(issue.number) ?? [];
-      const near = all.filter((p) => adjacent(p, issue.number));
-      const placed = (near.length > 0 ? near : all).flatMap((p) => columnOf.get(p) ?? []);
-      return {
-        issue,
-        want: placed.length === 0 ? undefined : placed.reduce((a, b) => a + b, 0) / placed.length,
-      };
-    });
-    wanted.sort((a, b) => (a.want ?? Infinity) - (b.want ?? Infinity) || a.issue.number - b.issue.number);
-    const free = new Set(Array.from({ length: columns }, (_, i) => i));
-    for (const { issue, want } of wanted) {
-      const choices = [...free].sort((a, b) =>
-        want === undefined ? a - b : Math.abs(a - want) - Math.abs(b - want) || a - b,
-      );
-      const column = /** @type {number} */ (choices[0]);
-      free.delete(column);
-      columnOf.set(issue.number, column);
+  for (const phaseRows of rows) {
+    for (const row of phaseRows) {
+      const wanted = row.map((issue) => {
+        const all = parents.get(issue.number) ?? [];
+        const near = all.filter((p) => adjacent(p, issue.number));
+        const placed = (near.length > 0 ? near : all).flatMap((p) => columnOf.get(p) ?? []);
+        return {
+          issue,
+          want: placed.length === 0 ? undefined : placed.reduce((a, b) => a + b, 0) / placed.length,
+        };
+      });
+      wanted.sort((a, b) => (a.want ?? Infinity) - (b.want ?? Infinity) || a.issue.number - b.issue.number);
+      const free = new Set(Array.from({ length: columns }, (_, i) => i));
+      for (const { issue, want } of wanted) {
+        const choices = [...free].sort((a, b) =>
+          want === undefined ? a - b : Math.abs(a - want) - Math.abs(b - want) || a - b,
+        );
+        const column = /** @type {number} */ (choices[0]);
+        free.delete(column);
+        columnOf.set(issue.number, column);
+      }
+    }
+    // A phase that no arrow enters from another phase (Foundation, and Admin flows whose links are notes) is
+    // centred as a block.
+    const members = new Set(phaseRows.flat().map((i) => i.number));
+    const entered = arrows.some(([from, to]) => members.has(to) && !members.has(from));
+    const used = [...members].map((n) => columnOf.get(n) ?? 0);
+    if (!entered && used.length > 0) {
+      const shift = (columns - 1 - Math.min(...used) - Math.max(...used)) / 2;
+      for (const n of members) {
+        columnOf.set(n, (columnOf.get(n) ?? 0) + shift);
+      }
     }
   }
 
