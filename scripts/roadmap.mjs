@@ -354,8 +354,14 @@ export function layout(plan) {
       wanted.sort((a, b) => (a.want ?? Infinity) - (b.want ?? Infinity) || a.issue.number - b.issue.number);
       const free = new Set(Array.from({ length: columns }, (_, i) => i));
       for (const { issue, want } of wanted) {
+        // Nearest free column; between two equally near ones, the side with more free columns beyond it, so
+        // a fork from one box spreads into the open side of the row, and to the right when both sides are even.
+        const room = (/** @type {number} */ c) =>
+          [...free].filter((f) => (want === undefined || c >= want ? f > c : f < c)).length;
         const choices = [...free].sort((a, b) =>
-          want === undefined ? a - b : Math.abs(a - want) - Math.abs(b - want) || a - b,
+          want === undefined
+            ? a - b
+            : Math.abs(a - want) - Math.abs(b - want) || room(b) - room(a) || b - a,
         );
         const column = /** @type {number} */ (choices[0]);
         free.delete(column);
