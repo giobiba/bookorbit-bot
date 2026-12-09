@@ -10,6 +10,11 @@
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
+declare const safeFetchBrand: unique symbol;
+
+/** A fetch that only createSafeFetch can make, so code that needs the guards can demand one. */
+export type SafeFetch = FetchLike & { readonly [safeFetchBrand]: true };
+
 export interface SafetyOptions {
   readOnly: boolean;
   dryRun: boolean;
@@ -67,9 +72,11 @@ export function isChangingRequest(method: string, url: string): boolean {
 export function createSafeFetch(
   options: SafetyOptions,
   baseFetch: FetchLike = fetch,
-  log: (message: string) => void = (m) => console.warn(m),
-): FetchLike {
-  return async (input, init = {}) => {
+  log: (message: string) => void = (m) => {
+    console.warn(m);
+  },
+): SafeFetch {
+  const safeFetch: FetchLike = async (input, init = {}) => {
     const url = input.toString();
     const method = (init.method ?? 'GET').toUpperCase();
     if (!isChangingRequest(method, url)) return baseFetch(input, init);
@@ -78,7 +85,7 @@ export function createSafeFetch(
 
     if (options.dryRun) {
       const body = typeof init.body === 'string' ? init.body : init.body ? '[non-text body]' : '';
-      log(`[dry-run] would send ${method} ${url}${body ? ` ${body}` : ''}`);
+      log(`[dry-run] would send ${method} ${url}${body !== '' ? ` ${body}` : ''}`);
       return new Response(JSON.stringify({ dryRun: true, method, url }), {
         status: 202,
         headers: { 'content-type': 'application/json', 'x-bookorbit-dry-run': '1' },
@@ -87,4 +94,5 @@ export function createSafeFetch(
 
     return baseFetch(input, init);
   };
+  return safeFetch as SafeFetch;
 }
