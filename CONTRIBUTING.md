@@ -84,6 +84,8 @@ it('opens the search form', async () => {
 
 - take the server URL, write key and bot account from `dev/.state/seed-output.json`, which `npm run dev:seed`
   writes, never from `.env` or `.env.dev`;
+- refuse to start if that URL uses the real BookOrbit's port, read from `BOOKORBIT_URL` in `.env` (skipped when
+  there is no `.env`);
 - refuse to start unless the server accepts that key as the seed's bot account. The real BookOrbit, which also
   runs on this PC, has never seen the dev key, so it fails this check whatever its address;
 - read the seeded data but never change it. Anything a test creates gets a `taggedTitle()` and is removed in

@@ -6,7 +6,7 @@ import { BookOrbitClient } from '../../bookorbit/client.js';
 import { createSafeFetch } from '../../bookorbit/safety.js';
 import { NotImplementedError } from '../../shared/not-implemented.js';
 import type { DevBookOrbit } from './dev-bookorbit.js';
-import { confirmDevBookOrbit, readDevSeed } from './dev-bookorbit.js';
+import { confirmDevBookOrbit, readDevSeed, refuseRealBookOrbitPort } from './dev-bookorbit.js';
 import { sweepLeftovers } from './leftovers.js';
 
 declare module 'vitest' {
@@ -18,6 +18,7 @@ declare module 'vitest' {
 export async function setup(project: TestProject): Promise<void> {
   const dev = await readDevSeed();
   // Before anything is sent with write access: is this really the dev server?
+  await refuseRealBookOrbitPort(dev.url);
   await confirmDevBookOrbit(dev);
   const { url, apiKey } = dev;
 

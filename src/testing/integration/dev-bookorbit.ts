@@ -1,11 +1,13 @@
 // Finds the throwaway dev BookOrbit (dev/README.md) for integration tests, and makes sure it is that
-// server and not the real one, which also runs on this PC. Its URL, API key and bot account all come
-// from the file `npm run dev:seed` writes. Before any test runs, the server must accept the seed's key
-// and name the seed's bot account as its owner: only the dev server knows that key, since BookOrbit
-// keys are random and the real server never saw it. Nothing here reads .env or .env.dev, and no
-// address or port is written in the code.
+// server and not the real one, which also runs on this PC. No address or port is written in the code:
+//   - The dev server's URL, API key and bot account come from the file `npm run dev:seed` writes.
+//   - The real server's URL comes from BOOKORBIT_URL in .env (the real bot's settings). The tests refuse
+//     a dev URL on the same port. Both files are ignored by git.
+//   - Before any test runs, the server must accept the seed's key and name the seed's bot account as
+//     its owner. BookOrbit keys are random, so the real server never knows the dev key.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 
 import type { FetchLike } from '../../bookorbit/safety.js';
 import { createSafeFetch } from '../../bookorbit/safety.js';
@@ -61,6 +63,34 @@ export async function readDevSeed(path = SEED_OUTPUT_PATH): Promise<DevBookOrbit
     );
   }
   return { url: bookorbitUrl.replace(/\/+$/, ''), apiKey, botUsername };
+}
+
+export const REAL_ENV_PATH = '.env';
+
+function portOf(url: URL): string {
+  if (url.port !== '') return url.port;
+  return url.protocol === 'https:' ? '443' : '80';
+}
+
+/**
+ * Fails if `devUrl` uses the real BookOrbit's port, read from BOOKORBIT_URL in the real bot's .env.
+ * Without a .env (a PC that only runs the dev setup) there is no real server to avoid, and it passes.
+ */
+export async function refuseRealBookOrbitPort(devUrl: string, envPath = REAL_ENV_PATH): Promise<void> {
+  let text: string;
+  try {
+    text = await readFile(envPath, 'utf8');
+  } catch {
+    return;
+  }
+  const realUrl = parseEnv(text).BOOKORBIT_URL;
+  if (realUrl === undefined || !URL.canParse(realUrl)) return;
+  if (portOf(new URL(realUrl)) === portOf(new URL(devUrl))) {
+    throw new Error(
+      `Refusing to run integration tests: ${devUrl} uses the same port as the real BookOrbit (BOOKORBIT_URL ` +
+        `in ${envPath}). Check dev/.state/seed-output.json, or run \`npm run dev:reset\`.`,
+    );
+  }
 }
 
 /**

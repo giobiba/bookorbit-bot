@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { DevBookOrbit } from './dev-bookorbit.js';
-import { confirmDevBookOrbit, readDevSeed } from './dev-bookorbit.js';
+import { confirmDevBookOrbit, readDevSeed, refuseRealBookOrbitPort } from './dev-bookorbit.js';
 
 describe('readDevSeed', () => {
   async function seedFile(content: unknown): Promise<string> {
@@ -86,5 +86,38 @@ describe('confirmDevBookOrbit', () => {
   it('says to start the dev server when nothing answers', async () => {
     const down = (): Promise<Response> => Promise.reject(new TypeError('fetch failed'));
     await expect(confirmDevBookOrbit(dev, down)).rejects.toThrow(/npm run dev:up/);
+  });
+});
+
+describe('refuseRealBookOrbitPort', () => {
+  async function envFile(content: string): Promise<string> {
+    const path = join(await mkdtemp(join(tmpdir(), 'env-')), '.env');
+    await writeFile(path, content);
+    return path;
+  }
+
+  it("refuses a dev URL on the real server's port from .env", async () => {
+    const env = await envFile('BOOKORBIT_URL=http://localhost:4000\nBOOKORBIT_API_KEY=x\n');
+    await expect(refuseRealBookOrbitPort('http://127.0.0.1:4000', env)).rejects.toThrow(
+      /same port as the real/,
+    );
+  });
+
+  it('passes a dev URL on another port', async () => {
+    const env = await envFile('BOOKORBIT_URL=http://localhost:4000\n');
+    await expect(refuseRealBookOrbitPort('http://localhost:4100', env)).resolves.toBeUndefined();
+  });
+
+  it('compares default ports too', async () => {
+    const env = await envFile('BOOKORBIT_URL=https://books.example.com\n');
+    await expect(refuseRealBookOrbitPort('https://localhost', env)).rejects.toThrow(/same port/);
+  });
+
+  it('passes when there is no .env or no BOOKORBIT_URL in it', async () => {
+    await expect(
+      refuseRealBookOrbitPort('http://localhost:4100', '/nonexistent/.env'),
+    ).resolves.toBeUndefined();
+    const env = await envFile('DISCORD_BOT_TOKEN=x\n');
+    await expect(refuseRealBookOrbitPort('http://localhost:4100', env)).resolves.toBeUndefined();
   });
 });
