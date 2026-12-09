@@ -13,83 +13,9 @@ Coding conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The planned order of the issues. A workflow redraws this graph whenever an issue is opened, closed or reopened.
 
-<!-- roadmap:start (written by scripts/roadmap.mjs, do not edit by hand) -->
+![Roadmap: the planned order of the issues, closed ones in green](https://raw.githubusercontent.com/giobiba/bookorbit-bot/roadmap/roadmap.png)
 
-**4 of 23** planned issues closed. Green: closed. Blue: release point. An arrow means the issue at its tail lands first.
-
-```mermaid
-flowchart TD
-  subgraph p1["1 · Foundation"]
-    i13["#13 Scaffold"]
-    i22["#22 Dev environment"]
-    i20["#20 Logging, errors"]
-    i15["#15 Config, secrets"]
-    i23["#23 Testing setup"]
-  end
-  subgraph p2["2 · Core services"]
-    i16["#16 API client"]
-    i17["#17 Commands"]
-    i19["#19 SQLite storage"]
-    i24["#24 Email sending"]
-    i21["#21 CI"]
-  end
-  subgraph p3["3 · Identity"]
-    i11["#11 Link account"]
-    i18["#18 Permissions"]
-    i14["#14 Docker"]
-  end
-  subgraph p4["4 · Member panel"]
-    i2["#2 /library panel"]
-    i3["#3 Search + card"]
-    i4["#4 Browse<br/><b>Release 1: read-only</b>"]
-    i5["#5 Request a book"]
-    i6["#6 My requests<br/><b>Release 2: requests</b>"]
-  end
-  subgraph p5["5 · Admin flows"]
-    i12["#12 Server setup"]
-    i7["#7 Admin channel"]
-    i8["#8 Suggest edit"]
-    i9["#9 Remove + Undo"]
-    i10["#10 Share + DMs<br/><b>Release 3: complete</b>"]
-  end
-  i13 --> i20
-  i13 --> i15
-  i13 --> i23
-  i22 --> i23
-  i20 --> i16
-  i15 --> i16
-  i15 --> i17
-  i15 --> i19
-  i15 --> i24
-  i23 --> i21
-  i16 --> i11
-  i17 --> i11
-  i19 --> i11
-  i24 --> i11
-  i19 --> i14
-  i11 --> i18
-  i18 --> i2
-  i2 --> i3
-  i3 --> i4
-  i3 --> i5
-  i5 --> i6
-  i17 --> i12
-  i19 --> i12
-  i12 --> i7
-  i18 --> i7
-  i3 --> i8
-  i7 --> i8
-  i3 --> i9
-  i7 --> i9
-  i8 --> i10
-  i9 --> i10
-  classDef done fill:#dafbe1,stroke:#1a7f37,stroke-width:2px,color:#1f2328
-  classDef release fill:#ddf4ff,stroke:#0969da,stroke-width:2px,color:#1f2328
-  class i13,i22,i20,i23 done
-  class i4,i6,i10 release
-```
-
-<!-- roadmap:end -->
+The same graph, with any open issues it doesn't place yet, is in the pinned Roadmap issue (#41).
 
 ## Layout
 
