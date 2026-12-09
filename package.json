@@ -25,9 +25,14 @@
     "dev:down": "node dev/devenv.mjs down",
     "dev:wipe": "node dev/devenv.mjs wipe",
     "dev:logs": "node dev/devenv.mjs logs",
-    "dev:status": "node dev/devenv.mjs status"
+    "dev:status": "node dev/devenv.mjs status",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@commitlint/lint": "^21.3.0",
+    "@commitlint/load": "^21.3.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.4",
@@ -36,6 +41,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-check-file": "^3.3.2",
     "eslint-plugin-simple-import-sort": "^14.0.0",
+    "husky": "^9.1.7",
     "prettier": "^3.10.2",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",

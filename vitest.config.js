@@ -2,7 +2,8 @@
 import { defineConfig } from 'vitest/config';
 
 // Two projects (CONTRIBUTING.md, "Testing"):
-//   unit         every *.test.ts: logic and feature tests against fakes. `npm test`, and CI.
+//   unit         every *.test.ts (and the scripts' *.test.mjs): logic and feature tests against fakes.
+//                `npm test`, and CI.
 //   integration  *.integration.test.ts against the throwaway dev BookOrbit (dev/README.md).
 //                `npm run test:integration` only, never in CI. Never against the real server.
 export default defineConfig({
@@ -11,7 +12,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
           exclude: ['src/**/*.integration.test.ts'],
         },
       },
