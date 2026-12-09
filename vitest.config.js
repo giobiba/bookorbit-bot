@@ -13,6 +13,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
+          setupFiles: ['src/testing/setup/logs.ts'],
           exclude: ['src/**/*.integration.test.ts'],
         },
       },
@@ -21,6 +22,7 @@ export default defineConfig({
           name: 'integration',
           include: ['src/**/*.integration.test.ts'],
           globalSetup: ['src/testing/integration/global-setup.ts'],
+          setupFiles: ['src/testing/setup/logs.ts'],
           // The tests share one server, so run the files one at a time.
           fileParallelism: false,
           testTimeout: 30_000,

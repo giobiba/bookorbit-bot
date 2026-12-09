@@ -19,7 +19,7 @@ describe('checkBranchName', () => {
     'fix/00003-search-timeout',
     'ci/00021-ci',
     'docs/00030-git-conventions',
-    'feat/logging-20',
+    'test/log-capture-23',
   ]) {
     it(`accepts ${name}`, () => {
       expect(checkBranchName(name)).toBeUndefined();

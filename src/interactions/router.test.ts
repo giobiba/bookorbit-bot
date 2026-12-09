@@ -3,16 +3,16 @@ import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReadOnlyModeError } from '../bookorbit/safety.js';
-import { setLogDestination } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
 import { FAKE_GUILD_ID, FAKE_MEMBER, fakeButton, fakeSlashCommand } from '../testing/fake-interactions.js';
+import type { LogLine } from '../testing/log-capture.js';
+import { captureLogs } from '../testing/log-capture.js';
 import { describeAction, runInteraction } from './router.js';
 
-let lines: Record<string, unknown>[] = [];
+let lines: LogLine[] = [];
 
 beforeEach(() => {
-  lines = [];
-  setLogDestination({ write: (l: string) => lines.push(JSON.parse(l) as Record<string, unknown>) });
+  lines = captureLogs();
 });
 
 describe('describeAction', () => {
