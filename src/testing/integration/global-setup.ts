@@ -1,12 +1,12 @@
-// Runs once before `npm run test:integration` (vitest.config.js): finds the dev BookOrbit, refuses
-// the real one, and sweeps up what a crashed earlier run left behind.
+// Runs once before `npm run test:integration` (vitest.config.js): finds the dev BookOrbit from its
+// seed file, and sweeps up what a crashed earlier run left behind.
 import type { TestProject } from 'vitest/node';
 
 import { BookOrbitClient } from '../../bookorbit/client.js';
 import { createSafeFetch } from '../../bookorbit/safety.js';
 import { NotImplementedError } from '../../shared/not-implemented.js';
 import type { DevBookOrbit } from './dev-bookorbit.js';
-import { checkDevBookOrbitAnswers, devBookOrbitUrl, readSeedWriteKey } from './dev-bookorbit.js';
+import { checkDevBookOrbitAnswers, readDevSeed } from './dev-bookorbit.js';
 import { sweepLeftovers } from './leftovers.js';
 
 declare module 'vitest' {
@@ -16,8 +16,7 @@ declare module 'vitest' {
 }
 
 export async function setup(project: TestProject): Promise<void> {
-  const url = devBookOrbitUrl();
-  const apiKey = await readSeedWriteKey();
+  const { url, apiKey } = await readDevSeed();
   await checkDevBookOrbitAnswers(url);
 
   // Writes are on: this is the throwaway server, and the tests need them.

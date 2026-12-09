@@ -1,40 +1,25 @@
-// Finds the throwaway dev BookOrbit (dev/README.md) for integration tests, and refuses anything that
-// could be the real server. Nothing here reads .env or .env.dev: the URL is always localhost, and the
-// API key always comes from the dev seed.
+// Finds the throwaway dev BookOrbit (dev/README.md) for integration tests. Its URL and API key both
+// come from the file `npm run dev:seed` writes, so tests can only reach the server that seed set up.
+// Nothing here reads .env or .env.dev, and no server address or port is written in the code.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { FetchLike } from '../../bookorbit/safety.js';
 import { createSafeFetch } from '../../bookorbit/safety.js';
 
-/** The real BookOrbit's port on this PC. Integration tests never talk to it. */
-export const REAL_BOOKORBIT_PORT = 3000;
-const DEFAULT_DEV_PORT = 3100;
-
 export interface DevBookOrbit {
-  /** Server root, such as http://localhost:3100. */
+  /** Server root, as the seed saved it. */
   url: string;
   /** The seeded `discord-dev-bot-write` key. */
   apiKey: string;
 }
 
-/** The dev BookOrbit's URL: localhost on DEV_APP_PORT (as in dev/compose.yml), 3100 by default. */
-export function devBookOrbitUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = env.DEV_APP_PORT?.trim() ?? '';
-  const port = raw === '' ? DEFAULT_DEV_PORT : Number(raw);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`DEV_APP_PORT must be a port number, got "${raw}"`);
-  }
-  if (port === REAL_BOOKORBIT_PORT) {
-    throw new Error(`Refusing to run integration tests on port ${port}: that is the real BookOrbit`);
-  }
-  return `http://localhost:${port}`;
-}
-
 export const SEED_OUTPUT_PATH = join('dev', '.state', 'seed-output.json');
 
-/** Reads the write key that `npm run dev:seed` saved. */
-export async function readSeedWriteKey(path = SEED_OUTPUT_PATH): Promise<string> {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** Reads the dev BookOrbit's URL and write key from what `npm run dev:seed` saved. */
+export async function readDevSeed(path = SEED_OUTPUT_PATH): Promise<DevBookOrbit> {
   let text: string;
   try {
     text = await readFile(path, 'utf8');
@@ -47,11 +32,22 @@ export async function readSeedWriteKey(path = SEED_OUTPUT_PATH): Promise<string>
   } catch {
     throw new Error(`${path} is not valid JSON. Run \`npm run dev:reset\` to seed again.`);
   }
-  const key = (seed as { apiKeys?: { write?: unknown } } | null)?.apiKeys?.write;
-  if (typeof key !== 'string' || key === '') {
+  const { bookorbitUrl, apiKeys } = (seed ?? {}) as { bookorbitUrl?: unknown; apiKeys?: { write?: unknown } };
+  const apiKey = apiKeys?.write;
+  if (typeof apiKey !== 'string' || apiKey === '') {
     throw new Error(`${path} has no write API key. Run \`npm run dev:reset\` to seed again.`);
   }
-  return key;
+  if (typeof bookorbitUrl !== 'string' || !URL.canParse(bookorbitUrl)) {
+    throw new Error(`${path} has no valid bookorbitUrl. Run \`npm run dev:reset\` to seed again.`);
+  }
+  // The dev server only listens on this PC (dev/compose.yml); anything else isn't it.
+  const { hostname } = new URL(bookorbitUrl);
+  if (!LOOPBACK_HOSTS.has(hostname)) {
+    throw new Error(
+      `Refusing to run integration tests against ${bookorbitUrl}: the dev BookOrbit is local only`,
+    );
+  }
+  return { url: bookorbitUrl.replace(/\/+$/, ''), apiKey };
 }
 
 /** Fails with a hint if the dev BookOrbit isn't answering. */
