@@ -1,10 +1,11 @@
 // Keeps secrets and email addresses out of logs, and out of anything else we show (#20).
 //
-// Two layers work together:
-//   1. Field names: the logger's redact option masks known fields such as `email`, `apiKey` and
-//      `token`, whatever their value looks like (see maskField).
-//   2. Values: every finished log line goes through scrubText, which masks anything that looks like an
+// Every finished log line goes through scrubLine, which parses it and walks every value:
+//   1. Field names: a field named like one of SECRET_FIELDS (`email`, `apiKey`, `token`, …) is masked
+//      at any depth, in objects and arrays, whatever its value looks like (see maskField).
+//   2. Values: every other string goes through scrubText, which masks anything that looks like an
 //      email, a BookOrbit API key or a Discord token, even inside a message or an error's text.
+// Working on parsed values, not the JSON text, keeps escapes such as \n out of the matches.
 //
 // Emails become a keyed hash, [email:3f9a1c], so the same address always gets the same tag and
 // `npm run log-tag -- user@example.com` finds it. Secrets become a bare type tag, such as [apiKey].
@@ -19,6 +20,10 @@ const DISCORD_TOKEN = /\b[A-Za-z0-9_-]{23,28}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]
 /** Field names whose values are always masked, whatever they contain. Matched at any depth. */
 export const SECRET_FIELDS = ['email', 'apiKey', 'token', 'linkCode', 'password', 'authorization'] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
+
+function isSecretField(key: string): key is SecretField {
+  return (SECRET_FIELDS as readonly string[]).includes(key);
+}
 
 export interface ScrubOptions {
   /** Key for the email hash. Keep it stable across restarts so tags stay the same. */
@@ -54,6 +59,32 @@ export function scrubText(text: string, options: ScrubOptions): string {
     .replace(DISCORD_TOKEN, '[token]')
     .replace(BOOKORBIT_KEY, '[apiKey]')
     .replace(EMAIL, (email) => emailTag(email, options.hashSecret));
+}
+
+/** Masks secret fields at any depth and scrubs every string in `value`. */
+export function scrubValue(value: unknown, options: ScrubOptions): unknown {
+  if (typeof value === 'string') return scrubText(value, options);
+  if (Array.isArray(value)) return value.map((item: unknown) => scrubValue(item, options));
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]: [string, unknown]) => [
+        key,
+        isSecretField(key) ? maskField(key, item, options.hashSecret) : scrubValue(item, options),
+      ]),
+    );
+  }
+  return value;
+}
+
+/** Scrubs one JSON log line, keeping it valid JSON. A line that is not JSON is scrubbed as text. */
+export function scrubLine(line: string, options: ScrubOptions): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return scrubText(line, options);
+  }
+  return `${JSON.stringify(scrubValue(parsed, options))}\n`;
 }
 
 /**

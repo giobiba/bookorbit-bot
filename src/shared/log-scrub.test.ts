@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { emailTag, findLeaks, maskField, scrubText } from './log-scrub.js';
+import { emailTag, findLeaks, maskField, scrubLine, scrubText } from './log-scrub.js';
 
 const SECRET = 'test-hash-secret';
 const TOKEN = 'MTAwMDAwMDAwMDAwMDAwMDAy.GaBcDe.abcdefghijklmnopqrstuvwxyz0123456789';
@@ -62,5 +62,23 @@ describe('findLeaks', () => {
   it('finds nothing in text that scrubText has cleaned', () => {
     const dirty = `a@example.com bo_abcdefgh123 ${TOKEN}`;
     expect(findLeaks(scrubText(dirty, { hashSecret: SECRET }), {})).toEqual([]);
+  });
+});
+
+describe('scrubLine', () => {
+  it('masks inside a JSON line and keeps it valid JSON', () => {
+    const line = `${JSON.stringify({ msg: 'a\nb@example.com', deep: [{ apiKey: 'k' }] })}\n`;
+    const out = scrubLine(line, { hashSecret: SECRET });
+    expect(out.endsWith('\n')).toBe(true);
+    expect(JSON.parse(out)).toEqual({
+      msg: `a\n${emailTag('b@example.com', SECRET)}`,
+      deep: [{ apiKey: '[apiKey]' }],
+    });
+  });
+
+  it('scrubs a line that is not JSON as plain text', () => {
+    expect(scrubLine('oops a@example.com', { hashSecret: SECRET })).toBe(
+      `oops ${emailTag('a@example.com', SECRET)}`,
+    );
   });
 });

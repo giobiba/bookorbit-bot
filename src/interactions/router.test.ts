@@ -1,6 +1,8 @@
+import type { Interaction } from 'discord.js';
 import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { ReadOnlyModeError } from '../bookorbit/safety.js';
 import { setLogDestination } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
 import { FAKE_GUILD_ID, FAKE_MEMBER, fakeButton, fakeSlashCommand } from '../testing/fake-interactions.js';
@@ -79,6 +81,35 @@ describe('runInteraction', () => {
     const content = String(click.replies[0].payload.content);
     expect(content).not.toContain('SQLITE');
     expect(content).toContain(`Code \`INTERNAL\` · ref \`${log.ref}\``);
+  });
+
+  it('logs expected refusals such as read-only mode as warnings', async () => {
+    const click = fakeButton({ customId: 'panel:remove' });
+    await runInteraction(click.interaction, () =>
+      Promise.reject(new ReadOnlyModeError('DELETE', 'http://localhost:3100/api/v1/books/5')),
+    );
+    expect(lines[0]).toMatchObject({ level: 40, msg: 'interaction refused', code: 'READ-ONLY' });
+  });
+
+  it('answers a failed autocomplete with an empty list', async () => {
+    const responses: unknown[] = [];
+    const autocomplete = {
+      id: '9',
+      user: FAKE_MEMBER,
+      guildId: FAKE_GUILD_ID,
+      commandName: 'library',
+      responded: false,
+      isChatInputCommand: () => false,
+      isAutocomplete: () => true,
+      isRepliable: () => false,
+      respond: (choices: unknown) => {
+        responses.push(choices);
+        return Promise.resolve();
+      },
+    } as unknown as Interaction;
+    await runInteraction(autocomplete, () => Promise.reject(new Error('boom')));
+    expect(responses).toEqual([[]]);
+    expect(lines[0]).toMatchObject({ msg: 'interaction failed', action: '/library' });
   });
 
   it('follows up when the handler already replied or deferred', async () => {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import type { FetchLike } from './safety.js';
+import type { DryRunEntry, FetchLike } from './safety.js';
 import { createSafeFetch, isChangingRequest, parseFlag, ReadOnlyModeError, safetyFromEnv } from './safety.js';
 
 const BASE = 'http://localhost:3100/api/v1';
@@ -40,13 +40,13 @@ it('read-only lets reads through and refuses writes without sending them', async
 
 it('dry-run logs writes and returns a fake 202 without sending them', async () => {
   const { calls, fake } = recorder();
-  const logs: string[] = [];
+  const logs: DryRunEntry[] = [];
   const safeFetch = createSafeFetch({ readOnly: false, dryRun: true }, fake, (m) => logs.push(m));
   const res = await safeFetch(`${BASE}/books/5`, { method: 'PATCH', body: '{"title":"x"}' });
   expect(res.status).toBe(202);
   expect(res.headers.get('x-bookorbit-dry-run')).toBe('1');
   expect(calls).toEqual([]);
-  expect(logs[0]).toMatch(/\[dry-run\] would send PATCH .*\/books\/5 \{"title":"x"\}/);
+  expect(logs).toEqual([{ method: 'PATCH', url: `${BASE}/books/5`, body: { title: 'x' } }]);
 });
 
 it('read-only wins over dry-run', async () => {
