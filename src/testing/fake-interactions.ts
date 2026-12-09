@@ -7,7 +7,10 @@
 //   expect(click.replies).toMatchObject([{ kind: 'showModal', payload: { custom_id: 'search:form' } }]);
 //
 // The fakes hold only what our handlers use. When a handler needs another member, add it here.
-// Like Discord, they refuse a second reply, and a modal after a reply.
+// Like Discord and discord.js, they refuse a second reply, a modal after a reply, any edit or follow-up
+// after a modal, and an edit after the reply was deleted; `replied` and `deferred` change as in
+// discord.js. Replies resolve to undefined, not a Message: a handler that uses the returned message
+// needs that added here first.
 import type {
   ButtonInteraction,
   ChatInputCommandInteraction,
@@ -68,7 +71,8 @@ function fakeInteraction(
 } {
   const replies: RecordedReply[] = [];
   // modalShown: a modal is a response but creates no message, so nothing can be edited or followed up.
-  const state = { replied: false, deferred: false, modalShown: false };
+  // deleted: the reply message is gone, so it can't be edited.
+  const state = { replied: false, deferred: false, modalShown: false, deleted: false };
   const first = (kind: ReplyKind, arg: unknown, deferred = false): Promise<void> => {
     if (state.replied || state.deferred || state.modalShown) {
       return Promise.reject(new Error(`Interaction already replied to (${kind} after an earlier reply)`));
@@ -76,11 +80,10 @@ function fakeInteraction(
     // Build the payload first, so a payload that can't be sent leaves the interaction unanswered.
     const payload = tryPayload(arg);
     if (payload instanceof Error) return Promise.reject(payload);
-    if (kind === 'showModal') state.modalShown = true;
-    else {
-      state.replied = !deferred;
-      state.deferred = deferred;
-    }
+    // As in discord.js: a modal counts as replied too.
+    state.modalShown = kind === 'showModal';
+    state.replied = !deferred;
+    state.deferred = deferred;
     replies.push({ kind, payload });
     return Promise.resolve();
   };
@@ -91,9 +94,16 @@ function fakeInteraction(
     if (!state.replied && !state.deferred) {
       return Promise.reject(new Error(`Interaction not replied to yet (${kind} needs a reply first)`));
     }
+    if (kind === 'editReply' && state.deleted) {
+      return Promise.reject(
+        new Error('Unknown Message: the reply was deleted (editReply after deleteReply)'),
+      );
+    }
     const payload = tryPayload(arg);
     if (payload instanceof Error) return Promise.reject(payload);
-    state.replied = true;
+    // As in discord.js: only editReply marks the interaction replied; followUp and deleteReply don't.
+    if (kind === 'editReply') state.replied = true;
+    if (kind === 'deleteReply') state.deleted = true;
     replies.push({ kind, payload });
     return Promise.resolve();
   };

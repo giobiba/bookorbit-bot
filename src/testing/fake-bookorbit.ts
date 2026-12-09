@@ -111,7 +111,14 @@ export class FakeBookOrbit implements BookOrbitApi {
   createBookRequest(userId: number, request: NewBookRequest): Promise<BookRequest> {
     return this.#run('createBookRequest', [userId, request], () => {
       this.#user(userId);
-      const created: BookRequest = { id: nextId(this.requests), userId, ...request, status: 'pending' };
+      // Only known fields, and no undefined ones, like JSON over HTTP.
+      const created: BookRequest = {
+        id: nextId(this.requests),
+        userId,
+        title: request.title,
+        ...(request.author === undefined ? {} : { author: request.author }),
+        status: 'pending',
+      };
       this.requests.push(created);
       return created;
     });
