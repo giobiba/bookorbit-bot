@@ -43,3 +43,61 @@ classes; UPPER_CASE only for module-level constants such as `AREAS`.
 
 **Placeholders:** until an issue fills it in, a function body is `notImplemented('name (#issue)')`, or
 `return notImplementedAsync('name (#issue)')` in a function that returns a promise.
+
+## Git conventions
+
+These apply to everyone, Claude sessions included. `npm install` sets up git hooks (husky) that check commit
+messages and branch names; CI checks PR titles and branch names (#21).
+
+### Branches
+
+`<type>/<issue>-<slug>`, with the issue number zero-padded to 5 digits and a kebab-case slug:
+
+```text
+feat/00005-request-book
+fix/00003-search-timeout
+ci/00021-ci
+```
+
+Every branch starts from an issue; open one first if there isn't one.
+
+### Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`. The subject is imperative,
+starts lowercase and the whole header is at most 72 characters. The body, if any, explains why.
+
+```text
+feat(commands): add /library panel
+fix(bookorbit): retry on 502
+test: cover the request flow with the fakes
+```
+
+**Types** (shared with branch names): `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `ci`, `build`, `perf`,
+`revert`. There is no `style`: Prettier handles formatting.
+
+**Scopes** are optional, and must be one of: `bookorbit`, `commands`, `interactions`, `storage`, `shared`, `dev`,
+`deps`. A PR that adds a new `src/` folder adds its scope to `scripts/git-conventions.mjs`.
+
+Issue numbers go in the PR body, not in commits.
+
+### Pull requests
+
+- **One issue per PR.** The body starts with `Closes #N`; the PR template lays out the rest.
+- **Title:** a Conventional Commit header. PRs are squash-merged, so the title becomes the commit on `main`.
+- **Tests:** the template's Tests section lists unit, feature (Discord and BookOrbit fakes) and integration (dev
+  BookOrbit) tests. Tick each kind written, or say why it isn't needed.
+- **Stacking:** only when the next issue needs code that hasn't merged yet. The child's body says
+  `Stacked on #N` at the top, and stacks are at most 2 PRs deep. Once the parent squash-merges, rebase the child
+  onto `main` and force-push, or the parent's commits show up twice:
+  ```sh
+  git fetch origin
+  git rebase --onto origin/main <old parent tip> <child branch>
+  git push --force-with-lease
+  ```
+  GitHub retargets the child to `main` by itself when the parent's branch is deleted.
+
+### Merging and `main`
+
+- Squash merge only; merge commits and rebase merging are turned off. Branches are deleted on merge.
+- Never push to `main` directly: every change goes through a PR. Branch protection needs a paid plan on a private
+  repo, so this is a convention, backed by the pre-push hook.
