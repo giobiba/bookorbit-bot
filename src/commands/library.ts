@@ -5,7 +5,7 @@ import type {
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
 
-import { notImplemented } from '../shared/notImplemented.js';
+import { notImplemented, notImplementedAsync } from '../shared/not-implemented.js';
 import type { SlashCommand } from './types.js';
 
 export const libraryCommand: SlashCommand = {
@@ -13,7 +13,7 @@ export const libraryCommand: SlashCommand = {
   definition(): RESTPostAPIChatInputApplicationCommandsJSONBody {
     notImplemented('libraryCommand.definition (#2, #17)');
   },
-  async execute(_interaction: ChatInputCommandInteraction): Promise<void> {
-    notImplemented('libraryCommand.execute (#2)');
+  execute(_interaction: ChatInputCommandInteraction): Promise<void> {
+    return notImplementedAsync('libraryCommand.execute (#2)');
   },
 };

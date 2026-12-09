@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { NotImplementedError, notImplemented } from './notImplemented.js';
+import { notImplemented, notImplementedAsync, NotImplementedError } from './not-implemented.js';
 
 test('notImplemented throws a NotImplementedError naming the missing piece', () => {
   assert.throws(
@@ -13,4 +13,8 @@ test('notImplemented throws a NotImplementedError naming the missing piece', () 
       return true;
     },
   );
+});
+
+test('notImplementedAsync rejects with a NotImplementedError', async () => {
+  await assert.rejects(notImplementedAsync('thing (#0)'), NotImplementedError);
 });
