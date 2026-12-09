@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 //   unit         every *.test.ts (and the scripts' *.test.mjs): logic and feature tests against fakes.
 //                `npm test`, and CI.
 //   integration  *.integration.test.ts against the throwaway dev BookOrbit (dev/README.md).
-//                `npm run test:integration` only, never in CI. Never against the real server.
+//                `npm run test:integration` only, never in PR CI. Never against the real server.
 export default defineConfig({
   test: {
     projects: [
@@ -32,8 +32,12 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/testing/**'],
+      // src/index.ts only starts main(): startup glue with nothing to unit-test.
+      exclude: ['src/**/*.test.ts', 'src/testing/**', 'src/index.ts'],
       reporter: ['text', 'html', 'lcov'],
+      // CI runs `npm run test:coverage` and fails below these. No floor on functions while the
+      // notImplemented placeholders count against it. Refining the rules: #57.
+      thresholds: { statements: 80, branches: 80, lines: 80 },
     },
   },
 });
