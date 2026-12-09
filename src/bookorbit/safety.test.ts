@@ -16,7 +16,10 @@ function recorder() {
 
 test('read-only is on by default and dry-run is off', () => {
   assert.deepEqual(safetyFromEnv({}), { readOnly: true, dryRun: false });
-  assert.deepEqual(safetyFromEnv({ BOOKORBIT_READ_ONLY: 'false', BOOKORBIT_DRY_RUN: '1' }), { readOnly: false, dryRun: true });
+  assert.deepEqual(safetyFromEnv({ BOOKORBIT_READ_ONLY: 'false', BOOKORBIT_DRY_RUN: '1' }), {
+    readOnly: false,
+    dryRun: true,
+  });
 });
 
 test('unclear flag values are rejected rather than guessed', () => {
