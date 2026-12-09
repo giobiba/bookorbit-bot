@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 import lint from '@commitlint/lint';
 import load from '@commitlint/load';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { checkBranchName } from './git-conventions.mjs';
 
@@ -78,10 +78,13 @@ describe('pre-push hook', () => {
 });
 
 describe('commitlint config', () => {
-  const loaded = load({}, { cwd: ROOT });
+  /** @type {Awaited<ReturnType<typeof load>>} */
+  let config;
+  beforeAll(async () => {
+    config = await load({}, { cwd: ROOT });
+  });
   /** @param {string} message */
   const check = async (message) => {
-    const config = await loaded;
     const options = config.parserPreset ? { parserOpts: config.parserPreset.parserOpts } : {};
     return lint(message, config.rules, /** @type {any} */ (options));
   };

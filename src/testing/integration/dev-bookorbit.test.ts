@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { DevBookOrbit } from './dev-bookorbit.js';
 import { confirmDevBookOrbit, readDevSeed, refuseRealBookOrbitPort } from './dev-bookorbit.js';
@@ -46,12 +46,12 @@ describe('readDevSeed', () => {
   });
 
   it('ignores BOOKORBIT_URL, so .env settings can never point the tests elsewhere', async () => {
-    process.env.BOOKORBIT_URL = 'https://books.example.com';
+    vi.stubEnv('BOOKORBIT_URL', 'https://books.example.com');
     try {
       const path = await seedFile({ bookorbitUrl: 'http://localhost:4100', apiKeys: keys, accounts });
       expect((await readDevSeed(path)).url).toBe('http://localhost:4100');
     } finally {
-      delete process.env.BOOKORBIT_URL;
+      vi.unstubAllEnvs();
     }
   });
 });
@@ -75,6 +75,11 @@ describe('confirmDevBookOrbit', () => {
 
   it('refuses a server that does not know the key, such as the real BookOrbit', async () => {
     await expect(confirmDevBookOrbit(dev, answer(401))).rejects.toThrow(/is not the dev BookOrbit/);
+  });
+
+  it('refuses a server that answers with something other than JSON', async () => {
+    const html = (): Promise<Response> => Promise.resolve(new Response('<html></html>', { status: 200 }));
+    await expect(confirmDevBookOrbit(dev, html)).rejects.toThrow(/is not the dev BookOrbit/);
   });
 
   it('refuses a key that belongs to another account', async () => {
@@ -111,6 +116,11 @@ describe('refuseRealBookOrbitPort', () => {
   it('compares default ports too', async () => {
     const env = await envFile('BOOKORBIT_URL=https://books.example.com\n');
     await expect(refuseRealBookOrbitPort('https://localhost', env)).rejects.toThrow(/same port/);
+  });
+
+  it('fails rather than skip the check when BOOKORBIT_URL is unusable', async () => {
+    const env = await envFile('BOOKORBIT_URL=localhost:4000\n');
+    await expect(refuseRealBookOrbitPort('http://localhost:4000', env)).rejects.toThrow(/must be an http/);
   });
 
   it('passes when there is no .env or no BOOKORBIT_URL in it', async () => {
