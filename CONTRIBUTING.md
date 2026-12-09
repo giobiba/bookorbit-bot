@@ -86,15 +86,16 @@ Issue numbers go in the PR body, not in commits.
 - **Title:** a Conventional Commit header. PRs are squash-merged, so the title becomes the commit on `main`.
 - **Tests:** the template's Tests section lists unit, feature (Discord and BookOrbit fakes) and integration (dev
   BookOrbit) tests. Tick each kind written, or say why it isn't needed.
-- **Stacking:** only when the next issue needs code that hasn't merged yet. The child's body says
-  `Stacked on #N` at the top, and stacks are at most 2 PRs deep. Once the parent squash-merges, rebase the child
-  onto `main` and force-push, or the parent's commits show up twice:
+- **Target:** every PR targets `main`, never another branch.
+- **Dependent work:** only when the next issue needs code that hasn't merged yet. Branch from the parent's
+  branch, still target `main`, and open the PR as a **draft** whose body says `Depends on #N` at the top. Until
+  the parent merges, the draft's diff also shows the parent's changes, which is why it stays a draft. Chains are at
+  most 2 PRs long. Once the parent squash-merges, rebase onto `main`, force-push and mark the PR ready:
   ```sh
   git fetch origin
-  git rebase --onto origin/main <old parent tip> <child branch>
+  git rebase --onto origin/main <old parent tip> <your branch>
   git push --force-with-lease
   ```
-  GitHub retargets the child to `main` by itself when the parent's branch is deleted.
 
 ### Merging and `main`
 

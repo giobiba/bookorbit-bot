@@ -1,6 +1,6 @@
 Closes #
 
-<!-- Stacked? Put "Stacked on #N" here. Title: Conventional Commits, e.g. feat(commands): add /library panel -->
+<!-- Depends on an unmerged PR? Put "Depends on #N" here and open as a draft. Target: main. Title: Conventional Commits, e.g. feat(commands): add /library panel -->
 
 ## What
 
