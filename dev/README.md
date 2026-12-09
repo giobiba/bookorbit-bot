@@ -17,7 +17,7 @@ another version, and `DEV_APP_PORT` / `DEV_MAILPIT_PORT` if 3100 or 8025 are tak
 
 ## Commands
 
-Needs Docker Desktop and Node 20+. Run from the repo root.
+Needs Docker Desktop and Node 24+. Run from the repo root.
 
 ```powershell
 npm run dev:up       # start BookOrbit, Postgres and Mailpit
