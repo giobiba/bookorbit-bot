@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+
+import { BookOrbitNotFoundError } from '../bookorbit/api.js';
+import { FakeBookOrbit } from './fake-bookorbit.js';
+import { SAMPLE } from './sample-data.js';
+
+describe('FakeBookOrbit', () => {
+  it('shows each user only the libraries their account can open', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const names = (await bookOrbit.listLibraries(SAMPLE.memberId)).map((l) => l.name);
+    expect(names).toEqual(['Public Domain']);
+    expect(await bookOrbit.listLibraries(SAMPLE.adminId)).toHaveLength(2);
+  });
+
+  it('searches titles and authors in one library, ignoring case', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const byTitle = await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'MOBY');
+    const byAuthor = await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'shelley');
+    expect(byTitle.map((b) => b.id)).toEqual([SAMPLE.mobyDickId]);
+    expect(byAuthor.map((b) => b.id)).toEqual([SAMPLE.frankensteinId]);
+    expect(await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'handbook')).toEqual([]);
+  });
+
+  it('updates and deletes books in its own state', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    await bookOrbit.updateBook(SAMPLE.frankensteinId, { title: 'Frankenstein (1818)' });
+    expect((await bookOrbit.getBook(SAMPLE.frankensteinId)).title).toBe('Frankenstein (1818)');
+
+    await bookOrbit.deleteBook(SAMPLE.frankensteinId);
+    await expect(bookOrbit.getBook(SAMPLE.frankensteinId)).rejects.toThrow(BookOrbitNotFoundError);
+    expect(bookOrbit.calls).toEqual([
+      `updateBook ${SAMPLE.frankensteinId} {"title":"Frankenstein (1818)"}`,
+      `getBook ${SAMPLE.frankensteinId}`,
+      `deleteBook ${SAMPLE.frankensteinId}`,
+      `getBook ${SAMPLE.frankensteinId}`,
+    ]);
+  });
+
+  it('files and cancels requests for a user', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const request = await bookOrbit.createBookRequest(SAMPLE.memberId, {
+      title: 'Ulysses',
+      author: undefined,
+    });
+    expect(request).toStrictEqual({ id: 2, userId: SAMPLE.memberId, title: 'Ulysses', status: 'pending' });
+
+    await bookOrbit.cancelBookRequest(request.id);
+    expect(bookOrbit.requests.find((r) => r.id === request.id)?.status).toBe('cancelled');
+    await expect(bookOrbit.cancelBookRequest(request.id)).rejects.toThrow(/only pending/);
+  });
+
+  it('ignores fields an update leaves undefined, like JSON over HTTP', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    await bookOrbit.updateBook(SAMPLE.frankensteinId, { title: 'F', authors: undefined });
+    expect(await bookOrbit.getBook(SAMPLE.frankensteinId)).toMatchObject({
+      title: 'F',
+      authors: ['Mary Wollstonecraft Shelley'],
+    });
+    expect(await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'shelley')).toHaveLength(1);
+  });
+
+  it('returns copies, so changing a result never changes its state', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const book = await bookOrbit.getBook(SAMPLE.frankensteinId);
+    book.title = 'changed';
+    expect((await bookOrbit.getBook(SAMPLE.frankensteinId)).title).toBe('Frankenstein');
+  });
+
+  it('starts every instance from fresh sample data', async () => {
+    await new FakeBookOrbit().deleteBook(SAMPLE.frankensteinId);
+    expect(await new FakeBookOrbit().getBook(SAMPLE.frankensteinId)).toMatchObject({ title: 'Frankenstein' });
+  });
+
+  it('fails the next call on request, once', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    bookOrbit.failNext('deleteBook', new Error('BookOrbit is down'));
+    await expect(bookOrbit.deleteBook(SAMPLE.frankensteinId)).rejects.toThrow('BookOrbit is down');
+    await bookOrbit.deleteBook(SAMPLE.frankensteinId);
+    expect(bookOrbit.books.map((b) => b.id)).not.toContain(SAMPLE.frankensteinId);
+  });
+
+  it('finds users by email and gives the bot account from getMe', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    expect(await bookOrbit.findUserByEmail('member@bookorbit.test')).toMatchObject({ id: SAMPLE.memberId });
+    expect(await bookOrbit.findUserByEmail(' Member@bookorbit.test ')).toBeUndefined();
+    expect(await bookOrbit.findUserByEmail('nobody@bookorbit.test')).toBeUndefined();
+    expect(await bookOrbit.getMe()).toEqual({
+      id: SAMPLE.botId,
+      username: 'discordbot',
+      email: 'discordbot@bookorbit.test',
+      isAdmin: false,
+    });
+  });
+});
