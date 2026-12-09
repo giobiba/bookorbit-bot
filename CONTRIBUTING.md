@@ -185,3 +185,18 @@ The repo is public, and so is everything in its history, issues and PRs. Never c
 
 Commit with your GitHub noreply address, and keep "Keep my email addresses private" on in GitHub's email
 settings. If something private gets pushed, rotate it first, then see [SECURITY.md](SECURITY.md).
+
+## Editor setup
+
+WebStorm settings that everyone shares are committed under `.idea/`; everything else there (`workspace.xml`,
+data sources, shelves) stays ignored. `.gitignore` lists the shared files, so a new one has to be added there.
+
+- **Node and TypeScript:** the system Node 24 and the project's `node_modules/typescript`, the IDE defaults.
+- **ESLint and Prettier:** both read the repo's config. Nothing runs on save: format with Reformat Code
+  (Ctrl+Alt+L, which uses Prettier) and let the hooks and CI catch the rest.
+- **Run configurations:** `Bot (dev)` runs `src/index.ts` with `.env.dev` and can be debugged; `Vitest unit` and
+  `Vitest integration` run the two test projects (integration needs `dev:up` first); `dev:up`, `dev:down`,
+  `dev:seed` and `dev:status` drive the dev BookOrbit.
+- **Plugins:** WebStorm asks to install the required ones (Claude Code, GitToolBox) when the project opens.
+
+Other editors work too: the configs above are plain npm scripts.
