@@ -1,14 +1,15 @@
 // @ts-check
-// Draws a Mermaid graph of the planned issue order, coloured by each issue's state, into the Roadmap issue
-// (label `roadmap`) and into the README image. Run by .github/workflows/roadmap.yml on every issue change.
+// Draws the planned issue order, coloured by each issue's state: as a Mermaid graph in the Roadmap issue (label
+// `roadmap`), and as light and dark SVG images for the README. Run by .github/workflows/roadmap.yml.
 //
-//   node scripts/roadmap.mjs [--mermaid out.mmd]  update the Roadmap issue; with --mermaid, also write the graph's
-//                                                 source for the workflow to render as roadmap.png
-//   node scripts/roadmap.mjs --dry-run            print the Roadmap issue body instead
+//   node scripts/roadmap.mjs [--svg <dir>]  update the Roadmap issue; with --svg, also write roadmap.svg and
+//                                           roadmap-dark.svg into <dir> for the workflow to publish
+//   node scripts/roadmap.mjs --dry-run      print the Roadmap issue body instead
 //
 // Needs GITHUB_TOKEN and GITHUB_REPOSITORY (the token is optional for --dry-run on a public repo).
-// To change the plan, edit PHASES, EDGES and RELEASES below; the graph follows on the next run.
+// To change the plan, edit PHASES, EDGES and RELEASES (the issue's graph) and LAYOUT, ARROWS and NOTES (the image).
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -201,6 +202,166 @@ export function renderIssueBody(issues) {
 }
 
 /**
+ * Where each placed issue sits in the README image: [column 0-4, row 0-5]. Rows 0 and 1 are the Foundation
+ * band; each later row is one phase. A new issue needs a spot here (and its arrows in ARROWS) to be drawn.
+ * @type {Map<number, [number, number]>}
+ */
+export const LAYOUT = new Map([
+  [13, [1, 0]],
+  [22, [4, 0]],
+  [20, [0, 1]],
+  [15, [2, 1]],
+  [23, [4, 1]],
+  [16, [0, 2]],
+  [17, [1, 2]],
+  [19, [2, 2]],
+  [24, [3, 2]],
+  [21, [4, 2]],
+  [11, [1, 3]],
+  [18, [2, 3]],
+  [14, [4, 3]],
+  [2, [0, 4]],
+  [3, [1, 4]],
+  [5, [2, 4]],
+  [6, [3, 4]],
+  [4, [4, 4]],
+  [12, [0, 5]],
+  [7, [1, 5]],
+  [8, [2, 5]],
+  [9, [3, 5]],
+  [10, [4, 5]],
+]);
+
+/** A quiet third line under some boxes: a prerequisite that has no arrow, or a reminder. */
+const NOTES = new Map([
+  [14, 'before release 1'],
+  [12, '+ #17, #19'],
+  [7, '+ #18'],
+  [9, '+ #3'],
+]);
+
+/**
+ * The arrows of the README image as SVG paths, routed by hand in the gaps between boxes. Paths without an
+ * arrowhead are shared trunks that several arrows branch from.
+ */
+const ARROWS = [
+  ['M253 156V200', 'M112 200H652'],
+  ['M112 200V256', 'M394 200V256', 'M652 200V256', 'M700 156V256'],
+  ['M394 312V356', 'M166 356H535'],
+  ['M166 356V412', 'M253 356V412', 'M394 356V412', 'M535 356V412', 'M150 312V412', 'M676 312V412'],
+  [
+    'M112 468V504H229V568',
+    'M253 468V568',
+    'M370 468V504H277V568',
+    'M535 468V516H301V568',
+    'M418 468V528H676V568',
+  ],
+  ['M313 596H334', 'M394 624V660H156V724'],
+  ['M172 752H193', 'M313 752H334', 'M454 752H475', 'M277 724V708H676V724', 'M253 780V816H370V880'],
+  ['M172 908H193', 'M313 908H334', 'M595 908H616', 'M418 880V864H676V880', 'M253 936V948H535V936'],
+];
+const TRUNKS = new Set(['M253 156V200', 'M112 200H652', 'M394 312V356', 'M166 356H535']);
+
+/** GitHub's light and dark palettes. */
+const PALETTES = {
+  light: {
+    page: '#ffffff',
+    band: '#f6f8fa',
+    ink: '#1f2328',
+    quiet: '#59636e',
+    edge: '#8c959f',
+    good: '#1a7f37',
+    accent: '#0969da',
+  },
+  dark: {
+    page: '#0d1117',
+    band: '#151b23',
+    ink: '#e6edf3',
+    quiet: '#9198a1',
+    edge: '#6e7681',
+    good: '#3fb950',
+    accent: '#4493f8',
+  },
+};
+
+/**
+ * @param {string} text
+ * @returns {string}
+ */
+const escapeXml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * The README image as SVG: phases as bands, issues as boxes in fixed columns, straight arrows with right-angle
+ * bends. Closed issues are green and open release points blue.
+ * @param {Issue[]} issues every issue and pull request in the repo
+ * @param {'light' | 'dark'} theme
+ * @returns {string}
+ */
+export function renderSvg(issues, theme) {
+  const c = PALETTES[theme];
+  const closed = new Set(issues.filter((i) => !i.isPullRequest && i.state === 'closed').map((i) => i.number));
+  const labels = new Map(PHASES.flatMap((p) => p.issues));
+  const col = (/** @type {number} */ i) => 112 + 141 * i;
+  const row = (/** @type {number} */ i) => 100 + 156 * i;
+  const placed = [...LAYOUT.keys()];
+  const doneCount = placed.filter((n) => closed.has(n)).length;
+
+  const bands = [
+    [68, 268, '1 · Foundation'],
+    [380, 112, '2 · Core services'],
+    [536, 112, '3 · Identity'],
+    [692, 112, '4 · Member panel'],
+    [848, 112, '5 · Admin flows'],
+  ];
+
+  const out = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 984" width="760" height="984" ` +
+      `font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">`,
+    `<rect width="760" height="984" fill="${c.page}"/>`,
+    `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" ` +
+      `orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c.edge}"/></marker></defs>`,
+    `<text x="24" y="30" font-size="15" font-weight="600" fill="${c.ink}">` +
+      `Roadmap: ${doneCount} of ${placed.length} planned issues closed</text>`,
+    `<text x="24" y="50" font-size="11.5" fill="${c.quiet}">Green: closed. Blue: release point. ` +
+      `Arrow: finish this first. "+ #n": also needs an earlier issue.</text>`,
+  ];
+  for (const [y, h, name] of bands) {
+    out.push(`<rect x="12" y="${y}" width="736" height="${h}" rx="10" fill="${c.band}"/>`);
+    out.push(
+      `<text x="24" y="${Number(y) + 18}" font-size="11.5" font-weight="600" fill="${c.quiet}">${name}</text>`,
+    );
+  }
+  out.push(`<g fill="none" stroke="${c.edge}" stroke-width="1.25">`);
+  for (const d of ARROWS.flat()) {
+    out.push(`<path d="${d}"${TRUNKS.has(d) ? '' : ' marker-end="url(#arrow)"'}/>`);
+  }
+  out.push('</g>');
+  for (const [n, [ci, ri]] of LAYOUT) {
+    const cx = col(ci);
+    const y = row(ri);
+    const release = RELEASES.get(n);
+    const tone = closed.has(n) ? c.good : release === undefined ? undefined : c.accent;
+    out.push(
+      tone === undefined
+        ? `<rect x="${cx - 60}" y="${y}" width="120" height="56" rx="8" fill="none" stroke="${c.edge}" stroke-width="1.25"/>`
+        : `<rect x="${cx - 60}" y="${y}" width="120" height="56" rx="8" fill="${tone}" fill-opacity="0.14" stroke="${tone}" stroke-width="2"/>`,
+      `<text x="${cx}" y="${y + 20}" text-anchor="middle" font-weight="600" fill="${c.ink}">#${n}</text>`,
+      `<text x="${cx}" y="${y + 36}" text-anchor="middle" font-size="11.5" fill="${c.ink}">${escapeXml(labels.get(n) ?? '')}</text>`,
+    );
+    const note = release?.split(':')[0] ?? NOTES.get(n);
+    if (note !== undefined) {
+      const strong = release !== undefined;
+      out.push(
+        `<text x="${cx}" y="${y + 49}" text-anchor="middle" font-size="11.5"${strong ? ' font-weight="600"' : ''} ` +
+          `fill="${strong ? c.ink : c.quiet}">${escapeXml(note)}</text>`,
+      );
+    }
+  }
+  out.push('</svg>');
+  return `${out.join('\n')}\n`;
+}
+
+/**
  * @param {string} path API path, starting with /
  * @param {RequestInit} [init]
  * @returns {Promise<unknown>}
@@ -257,10 +418,11 @@ async function main() {
     return;
   }
 
-  const mermaidAt = process.argv.indexOf('--mermaid');
-  const mermaidPath = mermaidAt === -1 ? undefined : process.argv[mermaidAt + 1];
-  if (mermaidPath !== undefined) {
-    writeFileSync(mermaidPath, `${renderGraph(issues).mermaid}\n`);
+  const svgAt = process.argv.indexOf('--svg');
+  const svgDir = svgAt === -1 ? undefined : process.argv[svgAt + 1];
+  if (svgDir !== undefined) {
+    writeFileSync(join(svgDir, 'roadmap.svg'), renderSvg(issues, 'light'));
+    writeFileSync(join(svgDir, 'roadmap-dark.svg'), renderSvg(issues, 'dark'));
   }
 
   const roadmap = issues.find((i) => !i.isPullRequest && i.state === 'open' && i.labels.includes('roadmap'));
