@@ -134,7 +134,11 @@ After opening an issue, set in the sidebar:
   is informational: nothing stops a merge.
 
 `decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and `release` marks the issue
-that completes a release.
+that completes a release (named 0.1, 0.2 and 1.0 in graph order).
+
+The roadmap (`scripts/roadmap.mjs`, run by the Roadmap workflow) reads these: it redraws when an issue with a
+milestone changes, and daily for "blocked by" edits, which fire no event. It is a visuals-only script, so ESLint,
+Prettier and Vitest skip it.
 
 **PR labels** are set by the PR labels workflow from the title, and change when the title does: `feat` gives
 `feature`, `fix` gives `bug`, any other type gives `chore` plus a label named after the type (`ci`, `docs`, …),
