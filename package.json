@@ -53,6 +53,7 @@
   "dependencies": {
     "discord.js": "^14.28.1",
     "pino": "^10.4.0",
-    "pino-pretty": "^13.2.0"
+    "pino-pretty": "^13.2.0",
+    "zod": "^4.6.7"
   }
 }

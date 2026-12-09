@@ -16,6 +16,7 @@ src/
   index.ts         entry point
   commands/        slash commands (/library)
   interactions/    routing for buttons, selects and forms by customId ("panel:browse:2")
+  config/          settings from the environment, checked at startup
   bookorbit/       BookOrbit API client and safety switches
   storage/         the bot's own SQLite data
   shared/          small helpers used everywhere
@@ -40,7 +41,51 @@ for the separate Discord dev bot and the read-only and dry-run switches.
 
 ## Configuration
 
-Secrets such as the Discord bot token and Bookorbit server credentials go in a local `.env` file, which git ignores. Never commit them.
+The bot runs in Docker and reads its settings from the container's environment; `.env.example` lists them
+all with comments. At startup it checks every setting and, if any is wrong, prints all the problems and exits
+with code 1 without starting. Secret values are never printed. Never commit real values.
+
+| Setting                                      | Default                       | Meaning                                                                   |
+| -------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------- |
+| `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`     | required                      | The Discord bot.                                                          |
+| `DISCORD_GUILD_ID`                           | global commands               | Register slash commands on one server only.                               |
+| `BOOKORBIT_URL`                              | required                      | Where the bot calls BookOrbit's API, such as `http://bookorbit:3000`.     |
+| `BOOKORBIT_PUBLIC_URL`                       | unset: no links               | Where members open BookOrbit in a browser.                                |
+| `BOOKORBIT_API_KEY`                          | required                      | The bot account's API key.                                                |
+| `BOOKORBIT_READ_ONLY`, `BOOKORBIT_DRY_RUN`   | `true`, `false`               | Safety switches, see `src/bookorbit/safety.ts`.                           |
+| `SMTP_HOST`, `_PORT`, `_SECURE`, `_FROM`     | unset: no email linking       | Mail for link codes. Set one and all four are required.                   |
+| `SMTP_USER`, `SMTP_PASSWORD`                 | no auth                       | Both or neither.                                                          |
+| `UNDO_WINDOW`                                | `1h`                          | How long removals can be undone, `1m` to `7d`. Servers can set their own. |
+| `DATABASE_PATH`                              | `./data/bookorbit-bot.sqlite` | The bot's SQLite file.                                                    |
+| `LOG_LEVEL`, `LOG_PRETTY`, `LOG_HASH_SECRET` | see [Logs](#logs)             |                                                                           |
+
+Some features depend on optional settings, and the bot logs which ones are off at startup:
+
+- **Without `BOOKORBIT_PUBLIC_URL`**, the bot shows no links to BookOrbit. Leave it empty when BookOrbit is
+  only reachable on your network. Do not point `BOOKORBIT_URL` at the public address instead: calls through a
+  reverse proxy can fail on home routers (no NAT hairpinning) or be blocked by an auth layer in front of it.
+- **Without SMTP**, members cannot link their account by email; a BookOrbit admin links them by hand.
+
+**Secrets from files.** `DISCORD_BOT_TOKEN`, `BOOKORBIT_API_KEY`, `SMTP_PASSWORD` and `LOG_HASH_SECRET` can
+be read from a file instead, as with Docker secrets: set `DISCORD_BOT_TOKEN_FILE=/run/secrets/discord_token`.
+Setting both a variable and its `_FILE` is an error.
+
+**SMTP and TLS.** `SMTP_SECURE=true` for port 465 (TLS from the start), `false` for 587 or 25 (STARTTLS). The
+bot refuses a mismatch on those ports; other ports are taken as set.
+
+**Self-signed BookOrbit certificate.** Mount the CA certificate into the container and point Node at it,
+rather than turning certificate checks off:
+
+```yaml
+environment:
+  NODE_EXTRA_CA_CERTS: /certs/ca.pem
+volumes:
+  - ./ca.pem:/certs/ca.pem:ro
+```
+
+**Storage.** `DATABASE_PATH` is a SQLite file, so keep it on a volume on the same machine as the bot, never on
+a network share (NFS, SMB): SQLite's file locking is unreliable there and the file can be corrupted. Back it
+up by copying the volume while the bot is stopped.
 
 ## Logs
 

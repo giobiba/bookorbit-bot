@@ -8,6 +8,9 @@
 secrets/
 config.local.*
 
+# The bot's SQLite data (DATABASE_PATH)
+data/
+
 # Dependencies and build output
 node_modules/
 dist/

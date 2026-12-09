@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { DryRunEntry, FetchLike } from './safety.js';
-import { createSafeFetch, isChangingRequest, parseFlag, ReadOnlyModeError, safetyFromEnv } from './safety.js';
+import { createSafeFetch, isChangingRequest, parseFlag, ReadOnlyModeError } from './safety.js';
 
 const BASE = 'http://localhost:3100/api/v1';
 
@@ -13,14 +13,6 @@ function recorder(): { calls: string[]; fake: FetchLike } {
   };
   return { calls, fake };
 }
-
-it('read-only is on by default and dry-run is off', () => {
-  expect(safetyFromEnv({})).toEqual({ readOnly: true, dryRun: false });
-  expect(safetyFromEnv({ BOOKORBIT_READ_ONLY: 'false', BOOKORBIT_DRY_RUN: '1' })).toEqual({
-    readOnly: false,
-    dryRun: true,
-  });
-});
 
 it('unclear flag values are rejected rather than guessed', () => {
   expect(() => parseFlag('maybe', 'X', true)).toThrow(/X must be true or false/);
