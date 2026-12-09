@@ -2,6 +2,7 @@
   "name": "bookorbit-bot",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "A Discord bot that integrates with a BookOrbit server",
   "type": "module",
   "engines": {
