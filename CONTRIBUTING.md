@@ -59,12 +59,12 @@ classes; UPPER_CASE only for module-level constants such as `AREAS`.
 Every change checks which tests it needs and adds them in the same PR. Tests use
 [Vitest](https://vitest.dev) and sit next to the code they test: `custom-id.ts` → `custom-id.test.ts`.
 
-| Command                    | Runs                                                            |
-| -------------------------- | --------------------------------------------------------------- |
-| `npm test`                 | Unit and feature tests. Fast, no network. CI runs these.        |
-| `npm run test:watch`       | The same, re-running on every save.                             |
-| `npm run test:coverage`    | The same, with a coverage report in `coverage/` (no threshold). |
-| `npm run test:integration` | `*.integration.test.ts` against the dev BookOrbit. Never in CI. |
+| Command                    | Runs                                                             |
+| -------------------------- | ---------------------------------------------------------------- |
+| `npm test`                 | Unit and feature tests. Fast, no network. CI runs these.         |
+| `npm run test:watch`       | The same, re-running on every save.                              |
+| `npm run test:coverage`    | The same, with a coverage report in `coverage/` and the floor.   |
+| `npm run test:integration` | `*.integration.test.ts` against the dev BookOrbit. Not in PR CI. |
 
 **Feature tests** run a real handler with fakes from `src/testing/` in place of BookOrbit and Discord:
 
@@ -115,7 +115,7 @@ it('opens the search form', async () => {
 ## Git conventions
 
 These apply to everyone, Claude sessions included. `npm install` sets up git hooks (husky) that check commit
-messages and branch names; CI checks PR titles and branch names (#21).
+messages and branch names; CI checks PR titles and branch names (see "Continuous integration").
 
 ### Branches
 
@@ -171,7 +171,29 @@ Issue numbers go in the PR body, not in commits.
 - Never push to `main` directly: every change goes through a PR. The `main` ruleset enforces this, blocks
   force pushes and deletion, requires linear history and resolved review conversations; the pre-push hook
   catches it earlier.
+- The squash commit is the PR title, with GitHub's ` (#N)` added, and an empty body.
+- A PR merges only when the required checks `verify` and `conventions` pass on a branch that is up to date
+  with `main`. When it falls behind, press **Update branch** on the PR. "Enable auto-merge" merges it
+  once the checks pass.
 - Dependabot branches (`dependabot/...`) are the one exception to the branch naming rule.
+
+### Continuous integration
+
+GitHub Actions runs two workflows. Both are required checks on `main`.
+
+| Check         | Workflow                               | Runs on                         | Does                                                                                                                                                 |
+| ------------- | -------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`      | `.github/workflows/ci.yml`             | PRs to `main`, pushes to `main` | `npm ci`, then `lint`, `format:check`, `typecheck`, `build`, `test:coverage` and [actionlint](https://github.com/rhysd/actionlint) on the workflows. |
+| `conventions` | `.github/workflows/pr-conventions.yml` | PRs, including title edits      | `scripts/check-pr.mjs`: the title against commitlint, counting the ` (#N)` GitHub adds, and the branch name.                                         |
+
+- Every step of `verify` runs even when an earlier one fails, so one run lists every problem. To reproduce
+  it locally, run the same npm scripts.
+- **Coverage floor:** 80% of statements, branches and lines (`vitest.config.js`), with no floor on functions
+  while placeholders count against it (#57).
+- **Not in CI:** integration tests against the dev BookOrbit (a nightly run is planned) and the Docker image
+  (#14).
+- Actions are pinned to major tags, which Dependabot updates. The actionlint image tag in `ci.yml` is bumped
+  by hand.
 
 ## Public repo
 

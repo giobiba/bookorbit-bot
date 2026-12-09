@@ -1,5 +1,7 @@
 # bookorbit-bot
 
+[![CI](https://github.com/giobiba/bookorbit-bot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/giobiba/bookorbit-bot/actions/workflows/ci.yml)
+
 A Discord bot that integrates with my Bookorbit server.
 
 ## Status

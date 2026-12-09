@@ -1,0 +1,38 @@
+# Checks a PR's title (it becomes the squash commit on main) and branch name against the same rules as the
+# git hooks (CONTRIBUTING.md, "Git conventions"). `conventions` is a required check in the `main` ruleset.
+# A workflow of its own so that editing the title re-runs only this.
+name: PR conventions
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-conventions-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Through env, never ${{ }} inside the script: the title is untrusted text.
+      - name: Check the title and branch
+        run: node scripts/check-pr.mjs
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
