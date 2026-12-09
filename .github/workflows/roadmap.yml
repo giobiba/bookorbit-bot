@@ -1,0 +1,57 @@
+# Redraws the issue graph in README.md and in the Roadmap issue (label `roadmap`) whenever an issue changes.
+# See scripts/roadmap.mjs. Committing README.md to main needs the ROADMAP_DEPLOY_KEY secret: a deploy key with
+# write access that the "Main protection" ruleset lets bypass. Without it, only the Roadmap issue is updated.
+name: Roadmap
+
+on:
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+    paths: [scripts/roadmap.mjs]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: roadmap
+  cancel-in-progress: false
+
+jobs:
+  roadmap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          ssh-key: ${{ secrets.ROADMAP_DEPLOY_KEY }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Redraw the graph
+        run: node scripts/roadmap.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+
+      - name: Commit README.md
+        env:
+          HAS_KEY: ${{ secrets.ROADMAP_DEPLOY_KEY != '' }}
+        run: |
+          if git diff --quiet README.md; then
+            echo "README.md unchanged."
+            exit 0
+          fi
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::warning::README.md changed but ROADMAP_DEPLOY_KEY is not set, so it was not committed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: update the roadmap graph" README.md
+          git push origin HEAD:main
