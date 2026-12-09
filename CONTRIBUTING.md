@@ -133,8 +133,8 @@ After opening an issue, set in the sidebar:
 - **Relationships → Blocked by:** the issues that must land first. This is the roadmap's dependency arrow, and it
   is informational: nothing stops a merge.
 
-`decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and `release` marks the issue
-that completes a release (named 0.1, 0.2 and 1.0 in graph order).
+`decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and a `Release <x>` label (such as
+`Release 0.1`) marks the issue that completes that release; the roadmap shows the label's name.
 
 The roadmap (`scripts/roadmap.mjs`, run by the Roadmap workflow) reads these: it redraws when an issue with a
 milestone changes, and daily for "blocked by" edits, which fire no event. It is a visuals-only script, so ESLint,

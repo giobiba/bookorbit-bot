@@ -13,8 +13,7 @@
 // The plan, as decided in #49:
 //   phase       the issue's milestone ("1 · Foundation" …), ordered by its leading number. No milestone: unplanned.
 //   order       GitHub's native "blocked by" relationships between issues in the graph.
-//   release     the `release` label marks the issue that completes a release; named by RELEASE_NAMES in
-//               graph order.
+//   release     a "Release <x>" label marks the issue that completes that release, and is its name.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -39,8 +38,8 @@ import { fileURLToPath } from 'node:url';
  * }} Plan
  */
 
-/** Version names of the `release` issues, in graph order. A release past the list is numbered. */
-const RELEASE_NAMES = ['0.1', '0.2', '1.0'];
+/** A label that marks the issue completing a release, and names it: "Release 0.1". */
+const RELEASE_LABEL = /^release\s+\S/i;
 
 /** Labels whose issues are never listed as unplanned work. */
 const NOT_WORK = new Set(['roadmap', 'decision']);
@@ -92,8 +91,9 @@ export function buildPlan(issues, blockedBy) {
   /** @type {Map<number, string>} */
   const releases = new Map();
   for (const issue of phases.flatMap((p) => p.issues)) {
-    if (issue.labels.includes('release')) {
-      releases.set(issue.number, `Release ${RELEASE_NAMES[releases.size] ?? `${releases.size + 1}`}`);
+    const release = issue.labels.find((l) => RELEASE_LABEL.test(l));
+    if (release !== undefined) {
+      releases.set(issue.number, release);
     }
   }
 
@@ -275,7 +275,7 @@ export function renderIssueBody(plan) {
     '```',
     '',
     ...(unplanned === '' ? [] : [unplanned, '']),
-    'To change the plan, set an issue\'s phase milestone, its "blocked by" links, or the `release` label.',
+    'To change the plan, set an issue\'s phase milestone, its "blocked by" links, or a "Release <x>" label.',
   ].join('\n');
 }
 
