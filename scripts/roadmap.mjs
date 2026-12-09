@@ -283,8 +283,11 @@ export function renderIssueBody(plan) {
 const BOX = { width: 124, height: 72 };
 const COLUMN = 141;
 /** Vertical space between two rows of boxes, also across bands: band bottom + gap + band top. */
-const ROW_GAP = 56;
-const BAND = { top: 30, bottom: 14, gap: ROW_GAP - 30 - 14 };
+const ROW_GAP = 82;
+/** The band's top keeps its title clear of the lanes that run over a row (two levels deep). */
+const BAND = { top: 48, bottom: 22, gap: ROW_GAP - 48 - 22 };
+/** Distance of the first lane over or under a row, and between lanes. */
+const LANE = { first: 12, step: 8 };
 const MARGIN = { side: 12, top: 68 };
 const MIN_COLUMNS = 5;
 /** A phase whose first issue leads to this many issues in the phase puts its first issues on a row of their own. */
@@ -563,7 +566,7 @@ function routeArrows(edges, boxes, rowOf, rowY) {
     const { side, level } = lanes[i] ?? { side: 'over', level: 0 };
     const x1 = mid(a) + 16;
     const x2 = mid(b) + (at(b).x > at(a).x ? 16 : -16);
-    const offset = 12 + 8 * level;
+    const offset = LANE.first + LANE.step * level;
     if (side === 'over') {
       paths.push(`M${x1} ${at(a).y}V${at(a).y - offset}H${x2}V${at(b).y}`);
     } else {
@@ -571,6 +574,17 @@ function routeArrows(edges, boxes, rowOf, rowY) {
       paths.push(`M${x1} ${bottom}V${bottom + offset}H${x2}V${bottom}`);
     }
   });
+
+  /**
+   * The depth taken by the lanes on one side of a row.
+   * @param {number} row
+   * @param {'over' | 'under'} side
+   * @returns {number}
+   */
+  const reserved = (row, side) => {
+    const levels = lanes.filter((l) => l.row === row && l.side === side).map((l) => l.level);
+    return levels.length === 0 ? 0 : LANE.first + LANE.step * Math.max(...levels);
+  };
 
   // Spread the arrows that arrive at the same box top, ordered by where they come from.
   /** @type {Map<number, number[]>} */
@@ -611,8 +625,10 @@ function routeArrows(edges, boxes, rowOf, rowY) {
     const gap = rowOf.get(a) ?? 0;
     const sources = [...(sourcesByGap.get(gap) ?? [])].sort((p, q) => mid(p) - mid(q));
     const lane = sources.indexOf(a);
-    const top = (rowY[gap] ?? 0) + BOX.height;
-    const y = top + ((lane + 1) * (y2 - top)) / (sources.length + 1);
+    // Between the lanes under this row and those over the next, so no two lanes share a line.
+    const top = (rowY[gap] ?? 0) + BOX.height + reserved(gap, 'under');
+    const bottom = y2 - reserved(gap + 1, 'over');
+    const y = top + ((lane + 1) * (bottom - top)) / (sources.length + 1);
     paths.push(`M${x1} ${y1}V${y}H${x2}V${y2}`);
   }
   return paths;
