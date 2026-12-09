@@ -112,6 +112,40 @@ it('opens the search form', async () => {
 
 `vitest.config.js` needs a default export, like `eslint.config.js`.
 
+## Issues and labels
+
+Every piece of work starts from an issue, opened with one of the forms (blank issues are turned off):
+
+| Form    | Label     | For                                                         | Branch and commit types                                    |
+| ------- | --------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Feature | `feature` | something members or admins can do with the bot             | `feat`                                                     |
+| Bug     | `bug`     | the bot does something wrong                                | `fix`                                                      |
+| Chore   | `chore`   | setup, tooling, CI, docs, tests, refactors, everything else | `chore`, `ci`, `build`, `docs`, `test`, `refactor`, `perf` |
+
+Every issue has exactly one of those three labels; `revert` can follow any of them. Feature and chore issues share one
+layout: **Goal**, **Tasks** (a `- [ ]` list), **Out of scope** and **Decisions** (product decisions live in #1),
+plus **Mockup** for features. Bugs have **What happened**, **Expected**, **Steps to reproduce** and **Logs**.
+
+After opening an issue, set in the sidebar:
+
+- **Milestone:** the roadmap phase (`1 · Foundation` … `5 · Admin flows`). No milestone means unplanned; an
+  issue joins a phase only when asked for.
+- **Relationships → Blocked by:** the issues that must land first. This is the roadmap's dependency arrow, and it
+  is informational: nothing stops a merge.
+
+`decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and `release` marks the issue
+that completes a release.
+
+**PR labels** are set by the PR labels workflow from the title, and change when the title does: `feat` gives
+`feature`, `fix` gives `bug`, any other type gives `chore` plus a label named after the type (`ci`, `docs`, …),
+and a scope gives `scope:<scope>`. `ci(deps): bump actions/checkout` gets `chore`, `ci` and `scope:deps`.
+Dependabot adds `dependencies`, `javascript` and `github_actions` itself.
+
+**Changing labels or milestones:** edit `scripts/labels.mjs`, then run `node scripts/labels.mjs --dry-run` and,
+if the plan looks right, `node scripts/labels.mjs` (both need `GITHUB_TOKEN`). It renames labels listed in
+`RENAMES`, so issues keep them, and only deletes labels listed in `DELETE`. A new scope in
+`scripts/git-conventions.mjs` gets its `scope:` label on the next run.
+
 ## Git conventions
 
 These apply to everyone, Claude sessions included. `npm install` sets up git hooks (husky) that check commit
