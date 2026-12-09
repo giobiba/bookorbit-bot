@@ -11,6 +11,8 @@ describe('classifyError', () => {
     [new BookOrbitHttpError(401, 'GET', '/libraries'), 'BO-AUTH'],
     [new BookOrbitHttpError(403, 'GET', '/libraries'), 'BO-AUTH'],
     [new BookOrbitHttpError(502, 'GET', '/libraries'), 'BO-ERROR'],
+    [new BookOrbitHttpError(408, 'GET', '/libraries'), 'BO-DOWN'],
+    [new BookOrbitHttpError(429, 'GET', '/libraries'), 'BO-DOWN'],
     [new BookOrbitHttpError(404, 'GET', '/books/9'), 'INTERNAL'],
     [new TypeError('fetch failed'), 'BO-DOWN'],
     [new DOMException('timed out', 'TimeoutError'), 'BO-DOWN'],

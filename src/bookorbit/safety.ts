@@ -61,6 +61,23 @@ export function isChangingRequest(method: string, url: string): boolean {
   return !READ_ONLY_POSTS.some((pattern) => pattern.test(path));
 }
 
+/** What dry-run logs instead of sending. The body sits in the log object so its fields get masked. */
+export interface DryRunEntry {
+  method: string;
+  url: string;
+  body?: unknown;
+}
+
+function describeBody(body: RequestInit['body']): unknown {
+  if (body === undefined || body === null) return undefined;
+  if (typeof body !== 'string') return '[non-text body]';
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return body;
+  }
+}
+
 /**
  * Wraps fetch so every BookOrbit call goes through the safety switches.
  * Use the returned function for all BookOrbit HTTP calls.
@@ -68,8 +85,8 @@ export function isChangingRequest(method: string, url: string): boolean {
 export function createSafeFetch(
   options: SafetyOptions,
   baseFetch: FetchLike = fetch,
-  log: (message: string) => void = (m) => {
-    logger.warn(m);
+  log: (entry: DryRunEntry) => void = (entry) => {
+    logger.warn(entry, 'dry-run: request not sent');
   },
 ): SafeFetch {
   const safeFetch: FetchLike = async (input, init = {}) => {
@@ -80,8 +97,7 @@ export function createSafeFetch(
     if (options.readOnly) throw new ReadOnlyModeError(method, url);
 
     if (options.dryRun) {
-      const body = typeof init.body === 'string' ? init.body : init.body ? '[non-text body]' : '';
-      log(`[dry-run] would send ${method} ${url}${body !== '' ? ` ${body}` : ''}`);
+      log({ method, url, body: describeBody(init.body) });
       return new Response(JSON.stringify({ dryRun: true, method, url }), {
         status: 202,
         headers: { 'content-type': 'application/json', 'x-bookorbit-dry-run': '1' },

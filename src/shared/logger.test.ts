@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withLogContext } from './log-context.js';
 import { emailTag } from './log-scrub.js';
 import type { Logger } from './logger.js';
-import { createLogger, logger, logSettingsFromEnv, setLogDestination } from './logger.js';
+import { configureLogger, createLogger, logger, logSettingsFromEnv, setLogDestination } from './logger.js';
 
 const SECRET = 'test-hash-secret';
 
@@ -37,6 +37,24 @@ describe('createLogger', () => {
       apiKey: '[apiKey]',
       user: { email: emailTag('b@example.com', SECRET), linkCode: '[linkCode]' },
     });
+  });
+
+  it('masks secret fields at any depth and inside arrays', () => {
+    const { lines, log } = capture();
+    log.info({ link: { pending: { linkCode: '123456' } }, users: [{ token: 'abc' }] }, 'x');
+    expect(lines[0]).toMatchObject({
+      link: { pending: { linkCode: '[linkCode]' } },
+      users: [{ token: '[token]' }],
+    });
+  });
+
+  it('keeps lines valid JSON and tags the right email when it follows an escape', () => {
+    const raw: string[] = [];
+    const log = createLogger({ hashSecret: SECRET, destination: { write: (l: string) => raw.push(l) } });
+    log.error({ err: new Error('lookup failed\nuser@example.com') }, 'line\tuser@example.com');
+    const line = JSON.parse(raw[0]) as { msg: string; err: { message: string } };
+    expect(line.err.message).toBe(`lookup failed\n${emailTag('user@example.com', SECRET)}`);
+    expect(line.msg).toBe(`line\t${emailTag('user@example.com', SECRET)}`);
   });
 
   it('masks emails, keys and known secrets in messages and errors too', () => {
@@ -76,6 +94,27 @@ describe('setLogDestination', () => {
     logger.info('captured');
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0])).toMatchObject({ msg: 'captured' });
+  });
+});
+
+describe('configureLogger', () => {
+  it("changes the shared logger's level, email-tag key and known secrets", () => {
+    configureLogger({
+      level: 'warn',
+      pretty: false,
+      hashSecret: SECRET,
+      knownSecrets: ['the-bot-token-value'],
+    });
+    const lines: string[] = [];
+    setLogDestination({ write: (l: string) => lines.push(l) });
+    logger.info('hidden');
+    logger.warn({ email: 'a@example.com' }, 'sent the-bot-token-value');
+    configureLogger({ level: 'info', pretty: false, hashSecret: 'x', knownSecrets: [] });
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0])).toMatchObject({
+      email: emailTag('a@example.com', SECRET),
+      msg: 'sent [token]',
+    });
   });
 });
 

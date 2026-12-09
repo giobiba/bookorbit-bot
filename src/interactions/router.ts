@@ -10,7 +10,7 @@ import type { LogContext } from '../shared/log-context.js';
 import { withLogContext } from '../shared/log-context.js';
 import { logger } from '../shared/logger.js';
 import { notImplementedAsync } from '../shared/not-implemented.js';
-import { classifyError, newErrorRef, userErrorText, UserFacingError } from '../shared/user-errors.js';
+import { classifyError, newErrorRef, userErrorText } from '../shared/user-errors.js';
 
 export function handleInteraction(interaction: Interaction): Promise<void> {
   return runInteraction(interaction, routeInteraction);
@@ -53,7 +53,8 @@ export async function runInteraction(
       const ms = Math.round(performance.now() - started);
       const code = classifyError(err);
       const ref = newErrorRef();
-      if (err instanceof UserFacingError) {
+      // Expected refusals (read-only, not linked, BookOrbit down) are warnings; only bugs are errors.
+      if (code !== 'INTERNAL') {
         logger.warn({ ok: false, ms, code, ref, err }, 'interaction refused');
       } else {
         logger.error({ ok: false, ms, code, ref, err }, 'interaction failed');
@@ -64,10 +65,14 @@ export async function runInteraction(
 }
 
 async function replyPrivately(interaction: Interaction, content: string): Promise<void> {
-  if (!interaction.isRepliable()) return;
   const message = { content, flags: MessageFlags.Ephemeral } as const;
   try {
-    if (interaction.replied || interaction.deferred) {
+    if (interaction.isAutocomplete()) {
+      // Autocomplete cannot show a message; an empty list beats Discord's "Loading options failed".
+      if (!interaction.responded) await interaction.respond([]);
+    } else if (!interaction.isRepliable()) {
+      return;
+    } else if (interaction.replied || interaction.deferred) {
       await interaction.followUp(message);
     } else {
       await interaction.reply(message);

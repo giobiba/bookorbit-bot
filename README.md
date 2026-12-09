@@ -46,7 +46,9 @@ Secrets such as the Discord bot token and Bookorbit server credentials go in a l
 
 The bot writes one JSON line per event to stdout. Docker keeps it; read it with `docker logs -f bookorbit-bot`
 (`--since 1h` to limit). Emails show as tags such as `[email:3f9a1c]` and secrets as `[apiKey]`/`[token]`; to
-find a member's lines, run `LOG_HASH_SECRET=... npm run log-tag -- member@example.com` and search for the tag.
+find a member's lines, get their tag and search for it:
+`docker exec bookorbit-bot node dist/shared/log-tag.js member@example.com` (or
+`LOG_HASH_SECRET=... npm run log-tag -- member@example.com` in a checkout).
 
 | Setting           | Default                      | Meaning                                                   |
 | ----------------- | ---------------------------- | --------------------------------------------------------- |

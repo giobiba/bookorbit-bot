@@ -40,6 +40,8 @@ export function classifyError(err: unknown): UserErrorCode {
   if (err instanceof ReadOnlyModeError) return 'READ-ONLY';
   if (err instanceof BookOrbitHttpError) {
     if (err.status === 401 || err.status === 403) return 'BO-AUTH';
+    // Timed out or rate limited: temporary, like the server being down.
+    if (err.status === 408 || err.status === 429) return 'BO-DOWN';
     if (err.status >= 500) return 'BO-ERROR';
     return 'INTERNAL';
   }
