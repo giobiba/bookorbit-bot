@@ -1,0 +1,40 @@
+# Sets each PR's type, subtype and scope labels from its Conventional Commit title, e.g. "ci(deps): bump x" gets
+# chore, ci and scope:deps. Other labels are left alone. See scripts/labels.mjs and CONTRIBUTING.md.
+#
+# pull_request_target, so that Dependabot PRs can be labelled too. It runs the script from main and reads only
+# the PR's title through the API, never the PR's code.
+name: PR labels
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Label the PR from its title
+        run: node scripts/labels.mjs --pr "$PR_NUMBER"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

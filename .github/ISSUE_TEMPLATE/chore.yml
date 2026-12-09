@@ -1,0 +1,35 @@
+name: Chore
+description: Setup, tooling, CI, docs, tests or a refactor; anything that isn't a feature or a bug.
+labels: [chore]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        After opening: set the phase milestone if it belongs on the roadmap (no milestone means unplanned), and
+        add "blocked by" issues in the sidebar. The repo is public: no real names, emails, hosts or secrets.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What changes and why. One to three sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      description: The work, as a checklist.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this issue deliberately leaves out, with the issue that covers it if there is one.
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions
+      description: Links to the decisions or discussions this follows, if any.
