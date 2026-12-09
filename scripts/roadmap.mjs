@@ -436,16 +436,16 @@ export function wrap(text, width, lines) {
   return kept;
 }
 
-/** GitHub's light and dark palettes. */
+/** A warm off-white light palette, and GitHub's dark one. */
 const PALETTES = {
   light: {
-    page: '#ffffff',
-    band: '#f6f8fa',
-    ink: '#1f2328',
-    quiet: '#59636e',
-    edge: '#8c959f',
-    good: '#1a7f37',
-    accent: '#0969da',
+    page: '#fbf9f4',
+    band: '#f2eee5',
+    ink: '#2b2925',
+    quiet: '#6b665c',
+    edge: '#a49e92',
+    good: '#2e7d3c',
+    accent: '#2b6cb0',
   },
   dark: {
     page: '#0d1117',
