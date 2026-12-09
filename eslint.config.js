@@ -8,7 +8,8 @@ import tseslint from 'typescript-eslint';
 
 // The conventions behind these rules are listed in CONTRIBUTING.md.
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/', 'mockups/', 'docs/', 'dev/'] },
+  // scripts/roadmap.mjs only draws the roadmap images, so it is kept out of lint, format and tests.
+  { ignores: ['dist/', 'coverage/', 'node_modules/', 'mockups/', 'docs/', 'dev/', 'scripts/roadmap.mjs'] },
   js.configs.recommended,
   comments.recommended,
   {

@@ -1,14 +1,19 @@
-# Redraws the roadmap whenever an issue changes: the Roadmap issue (label `roadmap`) gets a Mermaid graph, and
+# Redraws the roadmap when the plan changes: the Roadmap issue (label `roadmap`) gets a Mermaid graph, and
 # roadmap.svg and roadmap-dark.svg are pushed to the `roadmap` branch, which README.md shows. That branch holds
 # only the images and is outside the `main` ruleset, so no deploy key or bypass is needed. See scripts/roadmap.mjs.
+#
+# An issue event outside the graph (no phase milestone) only refreshes the issue text, for its "Unplanned" list.
+# Changing "blocked by" links fires no workflow event, so a daily run picks those up.
 name: Roadmap
 
 on:
   issues:
-    types: [opened, closed, reopened, labeled, unlabeled]
+    types: [opened, edited, deleted, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
   push:
     branches: [main]
     paths: [scripts/roadmap.mjs, .github/workflows/roadmap.yml]
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,23 +37,48 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # The issue was in the graph if it has a milestone now, or just lost one.
+      - name: Decide whether the images can change
+        id: scope
+        run: |
+          if [ "$EVENT" != issues ] || [ "$HAS_MILESTONE" = true ] || [ "$ACTION" = demilestoned ]; then
+            echo "graph=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "graph=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          HAS_MILESTONE: ${{ github.event.issue.milestone != null }}
+
       - name: Update the Roadmap issue and draw the images
         run: |
-          mkdir -p "$RUNNER_TEMP/image"
-          node scripts/roadmap.mjs --svg "$RUNNER_TEMP/image"
+          if [ "$GRAPH" = true ]; then
+            mkdir -p "$RUNNER_TEMP/image"
+            node scripts/roadmap.mjs --svg "$RUNNER_TEMP/image"
+          else
+            node scripts/roadmap.mjs
+          fi
         env:
+          GRAPH: ${{ steps.scope.outputs.graph }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          ROADMAP_CLOSED_ISSUE: ${{ github.event.action == 'closed' && github.event.issue.number || '' }}
 
       - name: Push the images to the roadmap branch
+        if: steps.scope.outputs.graph == 'true'
         run: |
           cd "$RUNNER_TEMP/image"
           git init -q -b roadmap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add roadmap.svg roadmap-dark.svg
-          git commit -q -m "docs: update the roadmap images"
           git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git add roadmap.svg roadmap-dark.svg
+          if git fetch -q --depth 1 origin roadmap && git diff --cached --quiet FETCH_HEAD; then
+            echo "The images are unchanged."
+            exit 0
+          fi
+          git commit -q -m "docs: update the roadmap images"
           git push -q --force origin roadmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

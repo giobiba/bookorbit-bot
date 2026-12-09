@@ -5,3 +5,4 @@ package-lock.json
 mockups/
 docs/
 dev/
+scripts/roadmap.mjs

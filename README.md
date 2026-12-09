@@ -13,14 +13,15 @@ Coding conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 
-The planned order of the issues. A workflow redraws this graph whenever an issue is opened, closed or reopened.
+The planned order of the issues, read from their phase milestones and "blocked by" links. A workflow redraws
+this graph whenever an issue in it changes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/giobiba/bookorbit-bot/roadmap/roadmap-dark.svg">
   <img alt="Roadmap: the planned order of the issues, closed ones in green" src="https://raw.githubusercontent.com/giobiba/bookorbit-bot/roadmap/roadmap.svg">
 </picture>
 
-The same graph, with any open issues it doesn't place yet, is in the pinned Roadmap issue (#41).
+The same graph, with the open issues that have no phase yet, is in the pinned Roadmap issue (#41).
 
 ## Layout
 

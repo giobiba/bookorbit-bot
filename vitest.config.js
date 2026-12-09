@@ -14,7 +14,8 @@ export default defineConfig({
           name: 'unit',
           include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
           setupFiles: ['src/testing/setup/logs.ts'],
-          exclude: ['src/**/*.integration.test.ts'],
+          // scripts/roadmap.mjs only draws the roadmap images: no tests (CONTRIBUTING.md, "Issues and labels").
+          exclude: ['src/**/*.integration.test.ts', 'scripts/roadmap*'],
         },
       },
       {

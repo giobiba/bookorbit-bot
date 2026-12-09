@@ -136,6 +136,10 @@ After opening an issue, set in the sidebar:
 `decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and `release` marks the issue
 that completes a release.
 
+The roadmap (`scripts/roadmap.mjs`, run by the Roadmap workflow) reads these: it redraws when an issue with a
+milestone changes, and daily for "blocked by" edits, which fire no event. It is a visuals-only script, so ESLint,
+Prettier and Vitest skip it.
+
 **PR labels** are set by the PR labels workflow from the title, and change when the title does: `feat` gives
 `feature`, `fix` gives `bug`, any other type gives `chore` plus a label named after the type (`ci`, `docs`, …),
 and a scope gives `scope:<scope>`. `ci(deps): bump actions/checkout` gets `chore`, `ci` and `scope:deps`.
