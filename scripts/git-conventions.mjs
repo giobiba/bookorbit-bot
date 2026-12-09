@@ -4,7 +4,7 @@
 
 export const TYPES = ['feat', 'fix', 'test', 'docs', 'refactor', 'chore', 'ci', 'build', 'perf', 'revert'];
 
-export const SCOPES = ['bookorbit', 'commands', 'interactions', 'storage', 'shared', 'dev', 'deps'];
+export const SCOPES = ['bookorbit', 'config', 'commands', 'interactions', 'storage', 'shared', 'dev', 'deps'];
 
 export const BRANCH_PATTERN = new RegExp(`^(${TYPES.join('|')})/\\d{5}-[a-z0-9]+(-[a-z0-9]+)*$`);
 

@@ -6,7 +6,7 @@
 // masks apply. Emails and secrets are masked anyway (./log-scrub.ts), but only by pattern.
 //
 // Importing this module reads nothing from the environment. Until main() calls configureLogger, the
-// shared logger logs at info, as JSON, with a random email-tag key. Settings (logSettingsFromEnv):
+// shared logger logs at info, as JSON, with a random email-tag key. Settings (read by src/config):
 //   LOG_LEVEL        trace, debug, info (default), warn, error, fatal or silent.
 //   LOG_PRETTY       true or false. Default: true when stdout is a terminal.
 //   LOG_HASH_SECRET  key for email tags. Set it so tags stay the same across restarts; when unset,
@@ -18,7 +18,6 @@ import { currentLogContext } from './log-context.js';
 import type { ScrubOptions } from './log-scrub.js';
 import type { PatternHit } from './log-scrub.js';
 import { randomHashSecret, scrubLine } from './log-scrub.js';
-import { parseFlag } from './parse-flag.js';
 
 export type Logger = pino.Logger;
 
@@ -44,27 +43,6 @@ export interface LogSettings {
   pretty: boolean;
   hashSecret: string;
   knownSecrets: string[];
-}
-
-function isLogLevel(value: string): value is LogLevel {
-  return (LOG_LEVELS as readonly string[]).includes(value);
-}
-
-export function logSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): LogSettings {
-  const level = (env.LOG_LEVEL ?? '').trim().toLowerCase();
-  if (level !== '' && !isLogLevel(level)) {
-    throw new Error(`LOG_LEVEL must be one of ${LOG_LEVELS.join(', ')}, got "${level}"`);
-  }
-  const hashSecret = env.LOG_HASH_SECRET ?? '';
-  const knownSecrets = [env.DISCORD_BOT_TOKEN, env.BOOKORBIT_API_KEY].filter(
-    (s): s is string => s !== undefined && s !== '',
-  );
-  return {
-    level: level === '' ? 'info' : level,
-    pretty: parseFlag(env.LOG_PRETTY, 'LOG_PRETTY', process.stdout.isTTY),
-    hashSecret: hashSecret === '' ? randomHashSecret() : hashSecret,
-    knownSecrets,
-  };
 }
 
 function buildLogger(level: LogLevel, scrub: ScrubOptions, destination: LogDestination): Logger {

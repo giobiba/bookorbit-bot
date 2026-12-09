@@ -6,12 +6,10 @@
 //                             being sent, so commands can be tried end to end against real data.
 //
 // Read-only wins over dry-run. Pair read-only with a BookOrbit API key created with "read" access,
-// so the server refuses writes too, even if this guard has a bug.
+// so the server refuses writes too, even if this guard has a bug. The switches are read by src/config.
 
 import { logger } from '../shared/logger.js';
-import { parseFlag } from '../shared/parse-flag.js';
-
-export { parseFlag };
+export { parseFlag } from '../shared/parse-flag.js';
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -45,14 +43,6 @@ const READ_ONLY_POSTS: RegExp[] = [
   /^\/libraries\/\d+\/books(\/facets|\/jump-buckets)?$/,
   /^\/libraries\/regex-metadata\/(validate|preview)$/,
 ];
-
-export function safetyFromEnv(env: NodeJS.ProcessEnv = process.env): SafetyOptions {
-  return {
-    // Fail safe: read-only unless someone deliberately turns it off.
-    readOnly: parseFlag(env.BOOKORBIT_READ_ONLY, 'BOOKORBIT_READ_ONLY', true),
-    dryRun: parseFlag(env.BOOKORBIT_DRY_RUN, 'BOOKORBIT_DRY_RUN', false),
-  };
-}
 
 export function isChangingRequest(method: string, url: string): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return false;

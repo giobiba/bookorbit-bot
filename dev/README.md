@@ -13,7 +13,7 @@ library until it is ready. It runs in Docker next to the real server without tou
 | Email | Mailpit, http://localhost:8025 (nothing leaves the PC) | real SMTP |
 
 BookOrbit is pinned to the same version as the real server (3.12.0). Set `DEV_APP_IMAGE` to try
-another version, and `DEV_APP_PORT` / `DEV_MAILPIT_PORT` if 3100 or 8025 are taken.
+another version, and `DEV_APP_PORT` / `DEV_MAILPIT_PORT` / `DEV_MAILPIT_SMTP_PORT` if 3100, 8025 or 1025 are taken.
 
 ## Commands
 

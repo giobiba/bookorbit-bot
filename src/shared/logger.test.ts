@@ -4,7 +4,7 @@ import { allowPatternMasking } from '../testing/log-capture.js';
 import { withLogContext } from './log-context.js';
 import { emailTag } from './log-scrub.js';
 import type { Logger } from './logger.js';
-import { configureLogger, createLogger, logger, logSettingsFromEnv, setLogDestination } from './logger.js';
+import { configureLogger, createLogger, logger, setLogDestination } from './logger.js';
 
 const SECRET = 'test-hash-secret';
 
@@ -118,29 +118,5 @@ describe('configureLogger', () => {
       email: emailTag('a@example.com', SECRET),
       msg: 'sent [token]',
     });
-  });
-});
-
-describe('logSettingsFromEnv', () => {
-  it('defaults to info and a random hash secret', () => {
-    const a = logSettingsFromEnv({ LOG_PRETTY: 'false' });
-    expect(a).toMatchObject({ level: 'info', pretty: false, knownSecrets: [] });
-    expect(a.hashSecret).not.toBe(logSettingsFromEnv({ LOG_PRETTY: 'false' }).hashSecret);
-  });
-
-  it('reads the level, the hash secret and the secrets to mask', () => {
-    expect(
-      logSettingsFromEnv({
-        LOG_LEVEL: 'DEBUG',
-        LOG_PRETTY: 'true',
-        LOG_HASH_SECRET: 's',
-        DISCORD_BOT_TOKEN: 't',
-        BOOKORBIT_API_KEY: 'k',
-      }),
-    ).toEqual({ level: 'debug', pretty: true, hashSecret: 's', knownSecrets: ['t', 'k'] });
-  });
-
-  it('rejects an unknown level', () => {
-    expect(() => logSettingsFromEnv({ LOG_LEVEL: 'loud' })).toThrow(/LOG_LEVEL must be one of/);
   });
 });
