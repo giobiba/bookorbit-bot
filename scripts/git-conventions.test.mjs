@@ -19,7 +19,6 @@ describe('checkBranchName', () => {
     'fix/00003-search-timeout',
     'ci/00021-ci',
     'docs/00030-git-conventions',
-    'test/log-capture-23',
   ]) {
     it(`accepts ${name}`, () => {
       expect(checkBranchName(name)).toBeUndefined();
@@ -38,6 +37,11 @@ describe('checkBranchName', () => {
       expect(checkBranchName(name) ?? '').toMatch(/does not match/);
     });
   }
+
+  it('accepts a legacy branch only while it is on the legacy list', () => {
+    expect(checkBranchName('feat/old-name-7', ['feat/old-name-7'])).toBeUndefined();
+    expect(checkBranchName('feat/old-name-7', [])).toMatch(/does not match/);
+  });
 
   it('rejects main with its own reason', () => {
     expect(checkBranchName('main') ?? '').toMatch(/Do not push to main/);
