@@ -44,6 +44,16 @@ classes; UPPER_CASE only for module-level constants such as `AREAS`.
 **Placeholders:** until an issue fills it in, a function body is `notImplemented('name (#issue)')`, or
 `return notImplementedAsync('name (#issue)')` in a function that returns a promise.
 
+## Logging and errors
+
+- Log through `logger` from `src/shared/logger.ts`, never `console`. Put values in the object and keep the
+  message fixed: `logger.info({ bookId }, 'book fetched')`, not ``logger.info(`fetched ${bookId}`)``.
+- Name fields that hold an email `email`, and secrets `apiKey`, `token`, `linkCode`, `password` or
+  `authorization`: those are always masked. Anything that looks like an email, key or token is masked too.
+- The interaction, member and server are added to every line by the router; don't add them yourself.
+- For a failure the member should hear about, throw `new UserFacingError('NOT-LINKED', { cause })`. Add a
+  code to `USER_ERRORS` when none fits. Never put runtime values in what the member sees.
+
 ## Testing
 
 Every change checks which tests it needs and adds them in the same PR. Tests use
