@@ -43,6 +43,17 @@ describe('FakeBookOrbit', () => {
 
     await bookOrbit.cancelBookRequest(request.id);
     expect(bookOrbit.requests.find((r) => r.id === request.id)?.status).toBe('cancelled');
+    await expect(bookOrbit.cancelBookRequest(request.id)).rejects.toThrow(/only pending/);
+  });
+
+  it('ignores fields an update leaves undefined, like JSON over HTTP', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    await bookOrbit.updateBook(SAMPLE.frankensteinId, { title: 'F', authors: undefined });
+    expect(await bookOrbit.getBook(SAMPLE.frankensteinId)).toMatchObject({
+      title: 'F',
+      authors: ['Mary Wollstonecraft Shelley'],
+    });
+    expect(await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'shelley')).toHaveLength(1);
   });
 
   it('returns copies, so changing a result never changes its state', async () => {
@@ -67,12 +78,13 @@ describe('FakeBookOrbit', () => {
 
   it('finds users by email and gives the bot account from getMe', async () => {
     const bookOrbit = new FakeBookOrbit();
-    expect(await bookOrbit.findUserByEmail(' Member@Example.test ')).toMatchObject({ id: SAMPLE.memberId });
-    expect(await bookOrbit.findUserByEmail('nobody@example.test')).toBeUndefined();
+    expect(await bookOrbit.findUserByEmail('member@bookorbit.test')).toMatchObject({ id: SAMPLE.memberId });
+    expect(await bookOrbit.findUserByEmail(' Member@bookorbit.test ')).toBeUndefined();
+    expect(await bookOrbit.findUserByEmail('nobody@bookorbit.test')).toBeUndefined();
     expect(await bookOrbit.getMe()).toEqual({
       id: SAMPLE.botId,
       username: 'discordbot',
-      email: 'discordbot@example.test',
+      email: 'discordbot@bookorbit.test',
       isAdmin: false,
     });
   });

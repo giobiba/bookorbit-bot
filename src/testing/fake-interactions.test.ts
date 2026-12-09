@@ -50,6 +50,28 @@ describe('fake interactions', () => {
     expect(interaction.replied).toBe(true);
   });
 
+  it('refuse edits and follow-ups after a modal, which creates no message', async () => {
+    const { interaction, replies } = fakeButton({ customId: 'panel:search' });
+    const input = new TextInputBuilder().setCustomId('query').setStyle(TextInputStyle.Short);
+    const modal = new ModalBuilder()
+      .setCustomId('search:form')
+      .setTitle('Search')
+      .addLabelComponents(new LabelBuilder().setLabel('Title').setTextInputComponent(input));
+    await interaction.showModal(modal);
+    await expect(interaction.editReply('x')).rejects.toThrow(/answered with a modal/);
+    await expect(interaction.followUp('x')).rejects.toThrow(/answered with a modal/);
+    await expect(interaction.reply('x')).rejects.toThrow(/already replied/);
+    expect(replies).toHaveLength(1);
+  });
+
+  it('leave the interaction unanswered when a payload cannot be sent', async () => {
+    const { interaction, replies } = fakeSlashCommand({ commandName: 'library' });
+    await expect(interaction.reply({ content: 'x', nonce: 1n } as never)).rejects.toThrow();
+    expect(interaction.replied).toBe(false);
+    await interaction.reply('ok');
+    expect(replies).toEqual([{ kind: 'reply', payload: { content: 'ok' } }]);
+  });
+
   it('refuse an edit before any reply', async () => {
     const { interaction } = fakeSlashCommand({ commandName: 'library' });
     await expect(interaction.editReply('x')).rejects.toThrow(/not replied to yet/);
@@ -87,6 +109,9 @@ describe('fake interactions', () => {
     expect(command.interaction.options.getInteger('page')).toBe(2);
     expect(command.interaction.options.getString('missing')).toBeNull();
     expect(() => command.interaction.options.getString('missing', true)).toThrow(/Missing/);
+    const fraction = fakeSlashCommand({ commandName: 'library', options: { page: 2.5 } });
+    expect(() => fraction.interaction.options.getInteger('page')).toThrow(/not an integer/);
+    expect(fraction.interaction.options.getNumber('page')).toBe(2.5);
 
     const form = fakeModalSubmit({ customId: 'search:form', fields: { query: 'whale' } });
     expect(form.interaction.fields.getTextInputValue('query')).toBe('whale');
