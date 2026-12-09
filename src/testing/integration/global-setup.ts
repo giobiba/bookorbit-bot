@@ -30,8 +30,10 @@ export async function setup(project: TestProject): Promise<void> {
     const cleaned = await sweepLeftovers(client);
     if (cleaned > 0) console.warn(`[integration] cleaned up ${cleaned} leftovers from an earlier run`);
   } catch (err) {
-    // The client's methods arrive with #16; until then there is nothing to sweep with.
+    // The client's methods arrive with #16; until then the sweep can't run. Say so, so a sweep that
+    // stops halfway (some methods done, others not) is never silent.
     if (!(err instanceof NotImplementedError)) throw err;
+    console.warn(`[integration] leftover sweep skipped: ${err.message}`);
   }
 
   project.provide('devBookOrbit', { url, apiKey });

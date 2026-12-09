@@ -67,25 +67,34 @@ function fakeInteraction(
   replies: RecordedReply[];
 } {
   const replies: RecordedReply[] = [];
-  const state = { replied: false, deferred: false };
-  const record = (kind: ReplyKind, arg: unknown): void => {
-    replies.push({ kind, payload: toPayload(arg) });
-  };
+  // modalShown: a modal is a response but creates no message, so nothing can be edited or followed up.
+  const state = { replied: false, deferred: false, modalShown: false };
   const first = (kind: ReplyKind, arg: unknown, deferred = false): Promise<void> => {
-    if (state.replied || state.deferred) {
+    if (state.replied || state.deferred || state.modalShown) {
       return Promise.reject(new Error(`Interaction already replied to (${kind} after an earlier reply)`));
     }
-    state.replied = !deferred;
-    state.deferred = deferred;
-    record(kind, arg);
+    // Build the payload first, so a payload that can't be sent leaves the interaction unanswered.
+    const payload = tryPayload(arg);
+    if (payload instanceof Error) return Promise.reject(payload);
+    if (kind === 'showModal') state.modalShown = true;
+    else {
+      state.replied = !deferred;
+      state.deferred = deferred;
+    }
+    replies.push({ kind, payload });
     return Promise.resolve();
   };
   const later = (kind: ReplyKind, arg: unknown): Promise<void> => {
+    if (state.modalShown) {
+      return Promise.reject(new Error(`Interaction answered with a modal (${kind} needs a message reply)`));
+    }
     if (!state.replied && !state.deferred) {
       return Promise.reject(new Error(`Interaction not replied to yet (${kind} needs a reply first)`));
     }
+    const payload = tryPayload(arg);
+    if (payload instanceof Error) return Promise.reject(payload);
     state.replied = true;
-    record(kind, arg);
+    replies.push({ kind, payload });
     return Promise.resolve();
   };
   const guildId = options.guildId === undefined ? FAKE_GUILD_ID : options.guildId;
@@ -134,6 +143,15 @@ function toPayload(arg: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(arg)) as Record<string, unknown>;
 }
 
+/** Like toPayload, but hands back the error instead of throwing, as discord.js rejects instead. */
+function tryPayload(arg: unknown): Record<string, unknown> | Error {
+  try {
+    return toPayload(arg);
+  } catch (err) {
+    return err instanceof Error ? err : new Error(String(err));
+  }
+}
+
 export interface SlashCommandOptions extends BaseOptions {
   commandName: string;
   subcommand?: string;
@@ -143,13 +161,19 @@ export interface SlashCommandOptions extends BaseOptions {
 
 export function fakeSlashCommand(options: SlashCommandOptions): Fake<ChatInputCommandInteraction> {
   const values = options.options ?? {};
-  const get = (name: string, type: 'string' | 'number' | 'boolean', required = false): unknown => {
+  const get = (
+    name: string,
+    type: 'string' | 'number' | 'boolean',
+    required = false,
+    integer = false,
+  ): unknown => {
     if (!Object.hasOwn(values, name)) {
       if (required) throw new Error(`Missing required option "${name}"`);
       return null;
     }
     const value = values[name];
     if (typeof value !== type) throw new Error(`Option "${name}" is not a ${type}`);
+    if (integer && !Number.isInteger(value)) throw new Error(`Option "${name}" is not an integer`);
     return value;
   };
   const { base, replies } = fakeInteraction('command', options, {
@@ -160,7 +184,7 @@ export function fakeSlashCommand(options: SlashCommandOptions): Fake<ChatInputCo
         return options.subcommand ?? null;
       },
       getString: (name: string, required?: boolean) => get(name, 'string', required) as string | null,
-      getInteger: (name: string, required?: boolean) => get(name, 'number', required) as number | null,
+      getInteger: (name: string, required?: boolean) => get(name, 'number', required, true) as number | null,
       getNumber: (name: string, required?: boolean) => get(name, 'number', required) as number | null,
       getBoolean: (name: string, required?: boolean) => get(name, 'boolean', required) as boolean | null,
     },
