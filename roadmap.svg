@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 992" width="744" height="992" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+<rect width="744" height="992" fill="#fbf9f4"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a49e92"/></marker></defs>
+<text x="24" y="30" font-size="15" font-weight="600" fill="#2b2925">Roadmap: 6 of 23 planned issues closed</text>
+<text x="24" y="50" font-size="11.5" fill="#6b665c">Green: closed. Blue: release point. Arrow: finish this first. "+ #n": also needs an earlier issue.</text>
+<rect x="12" y="68" width="720" height="296" rx="10" fill="#f2eee5" stroke="#2e7d3c" stroke-width="2"/>
+<text x="24" y="86" font-size="11.5" font-weight="600" fill="#6b665c">1 · Foundation <tspan font-weight="400">5/5</tspan> <tspan fill="#2e7d3c">✓ complete</tspan></text>
+<rect x="12" y="376" width="720" height="142" rx="10" fill="#f2eee5"/>
+<text x="24" y="394" font-size="11.5" font-weight="600" fill="#6b665c">2 · Core services <tspan font-weight="400">1/5</tspan></text>
+<rect x="12" y="530" width="720" height="142" rx="10" fill="#f2eee5"/>
+<text x="24" y="548" font-size="11.5" font-weight="600" fill="#6b665c">3 · Identity <tspan font-weight="400">0/3</tspan></text>
+<rect x="12" y="684" width="720" height="142" rx="10" fill="#f2eee5"/>
+<text x="24" y="702" font-size="11.5" font-weight="600" fill="#6b665c">4 · Member panel <tspan font-weight="400">0/5</tspan></text>
+<rect x="12" y="838" width="720" height="142" rx="10" fill="#f2eee5"/>
+<text x="24" y="856" font-size="11.5" font-weight="600" fill="#6b665c">5 · Admin flows <tspan font-weight="400">0/5</tspan></text>
+<g fill="none" stroke="#a49e92" stroke-width="1.25">
+<path d="M152 768H169" marker-end="url(#arrow)"/>
+<path d="M293 768H310" marker-end="url(#arrow)"/>
+<path d="M434 768H451" marker-end="url(#arrow)"/>
+<path d="M152 922H169" marker-end="url(#arrow)"/>
+<path d="M293 922H310" marker-end="url(#arrow)"/>
+<path d="M575 922H592" marker-end="url(#arrow)"/>
+<path d="M434 614H451" marker-end="url(#arrow)"/>
+<path d="M247 732V720H670V732" marker-end="url(#arrow)"/>
+<path d="M247 886V874H529V886" marker-end="url(#arrow)"/>
+<path d="M388 958V970H670V958" marker-end="url(#arrow)"/>
+<path d="M513 650V685H90V732" marker-end="url(#arrow)"/>
+<path d="M231 804V839H372V886" marker-end="url(#arrow)"/>
+<path d="M231 804V839H513V886" marker-end="url(#arrow)"/>
+<path d="M513 496V557.5H388V578" marker-end="url(#arrow)"/>
+<path d="M90 496V516.5H340V578" marker-end="url(#arrow)"/>
+<path d="M231 496V537H356V578" marker-end="url(#arrow)"/>
+<path d="M372 496V578" marker-end="url(#arrow)"/>
+<path d="M231 496V578" marker-end="url(#arrow)"/>
+<path d="M372 188V229H231V270" marker-end="url(#arrow)"/>
+<path d="M231 342V362.5H505V424" marker-end="url(#arrow)"/>
+<path d="M372 342V383H521V424" marker-end="url(#arrow)"/>
+<path d="M231 342V362.5H90V424" marker-end="url(#arrow)"/>
+<path d="M231 342V424" marker-end="url(#arrow)"/>
+<path d="M372 188V270" marker-end="url(#arrow)"/>
+<path d="M513 342V403.5H654V424" marker-end="url(#arrow)"/>
+<path d="M372 188V229H497V270" marker-end="url(#arrow)"/>
+<path d="M513 188V270" marker-end="url(#arrow)"/>
+<path d="M231 342V362.5H372V424" marker-end="url(#arrow)"/>
+</g>
+<rect x="310" y="116" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="116" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="372" y="134" text-anchor="middle" font-weight="600" fill="#2b2925">#13</text>
+<text x="372" y="150" text-anchor="middle" font-size="11" fill="#2b2925">Project scaffold</text>
+<rect x="451" y="116" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="116" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="513" y="134" text-anchor="middle" font-weight="600" fill="#2b2925">#22</text>
+<text x="513" y="150" text-anchor="middle" font-size="11" fill="#2b2925">Development</text>
+<text x="513" y="164" text-anchor="middle" font-size="11" fill="#2b2925">environment that…</text>
+<rect x="169" y="270" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="169" y="270" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="231" y="288" text-anchor="middle" font-weight="600" fill="#2b2925">#15</text>
+<text x="231" y="304" text-anchor="middle" font-size="11" fill="#2b2925">Config and secrets</text>
+<rect x="310" y="270" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="270" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="372" y="288" text-anchor="middle" font-weight="600" fill="#2b2925">#20</text>
+<text x="372" y="304" text-anchor="middle" font-size="11" fill="#2b2925">Logging and error</text>
+<text x="372" y="318" text-anchor="middle" font-size="11" fill="#2b2925">handling</text>
+<rect x="451" y="270" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="270" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="513" y="288" text-anchor="middle" font-weight="600" fill="#2b2925">#23</text>
+<text x="513" y="304" text-anchor="middle" font-size="11" fill="#2b2925">Set up testing</text>
+<rect x="451" y="424" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="424" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="513" y="442" text-anchor="middle" font-weight="600" fill="#2b2925">#16</text>
+<text x="513" y="458" text-anchor="middle" font-size="11" fill="#2b2925">BookOrbit API</text>
+<text x="513" y="472" text-anchor="middle" font-size="11" fill="#2b2925">client</text>
+<rect x="28" y="424" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="28" y="424" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="90" y="442" text-anchor="middle" font-weight="600" fill="#2b2925">#17</text>
+<text x="90" y="458" text-anchor="middle" font-size="11" fill="#2b2925">Discord app setup</text>
+<text x="90" y="472" text-anchor="middle" font-size="11" fill="#2b2925">and command…</text>
+<rect x="169" y="424" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="169" y="424" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="231" y="442" text-anchor="middle" font-weight="600" fill="#2b2925">#19</text>
+<text x="231" y="458" text-anchor="middle" font-size="11" fill="#2b2925">SQLite storage</text>
+<rect x="592" y="424" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="592" y="424" width="124" height="72" rx="8" fill="#2e7d3c" fill-opacity="0.14" stroke="#2e7d3c" stroke-width="2"/>
+<text x="654" y="442" text-anchor="middle" font-weight="600" fill="#2b2925">#21</text>
+<text x="654" y="458" text-anchor="middle" font-size="11" fill="#2b2925">CI on GitHub</text>
+<text x="654" y="472" text-anchor="middle" font-size="11" fill="#2b2925">Actions</text>
+<rect x="310" y="424" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="424" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="372" y="442" text-anchor="middle" font-weight="600" fill="#2b2925">#24</text>
+<text x="372" y="458" text-anchor="middle" font-size="11" fill="#2b2925">Set up real email</text>
+<text x="372" y="472" text-anchor="middle" font-size="11" fill="#2b2925">sending for…</text>
+<rect x="310" y="578" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="578" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="372" y="596" text-anchor="middle" font-weight="600" fill="#2b2925">#11</text>
+<text x="372" y="612" text-anchor="middle" font-size="11" fill="#2b2925">Link Discord to</text>
+<text x="372" y="626" text-anchor="middle" font-size="11" fill="#2b2925">BookOrbit account</text>
+<rect x="169" y="578" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="169" y="578" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="231" y="596" text-anchor="middle" font-weight="600" fill="#2b2925">#14</text>
+<text x="231" y="612" text-anchor="middle" font-size="11" fill="#2b2925">Docker image and</text>
+<text x="231" y="626" text-anchor="middle" font-size="11" fill="#2b2925">compose</text>
+<rect x="451" y="578" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="578" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="513" y="596" text-anchor="middle" font-weight="600" fill="#2b2925">#18</text>
+<text x="513" y="612" text-anchor="middle" font-size="11" fill="#2b2925">Permission checks</text>
+<rect x="28" y="732" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="28" y="732" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="90" y="750" text-anchor="middle" font-weight="600" fill="#2b2925">#2</text>
+<text x="90" y="766" text-anchor="middle" font-size="11" fill="#2b2925">/library panel</text>
+<rect x="169" y="732" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="169" y="732" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="231" y="750" text-anchor="middle" font-weight="600" fill="#2b2925">#3</text>
+<text x="231" y="766" text-anchor="middle" font-size="11" fill="#2b2925">Search books and</text>
+<text x="231" y="780" text-anchor="middle" font-size="11" fill="#2b2925">book card</text>
+<rect x="592" y="732" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="592" y="732" width="124" height="72" rx="8" fill="#2b6cb0" fill-opacity="0.14" stroke="#2b6cb0" stroke-width="2"/>
+<text x="654" y="750" text-anchor="middle" font-weight="600" fill="#2b2925">#4</text>
+<text x="654" y="766" text-anchor="middle" font-size="11" fill="#2b2925">Browse library and</text>
+<text x="654" y="780" text-anchor="middle" font-size="11" fill="#2b2925">Recently added</text>
+<text x="654" y="797" text-anchor="middle" font-size="11"><tspan font-weight="600" fill="#2b6cb0">Release</tspan></text>
+<rect x="310" y="732" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="732" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="372" y="750" text-anchor="middle" font-weight="600" fill="#2b2925">#5</text>
+<text x="372" y="766" text-anchor="middle" font-size="11" fill="#2b2925">Request a book</text>
+<rect x="451" y="732" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="732" width="124" height="72" rx="8" fill="#2b6cb0" fill-opacity="0.14" stroke="#2b6cb0" stroke-width="2"/>
+<text x="513" y="750" text-anchor="middle" font-weight="600" fill="#2b2925">#6</text>
+<text x="513" y="766" text-anchor="middle" font-size="11" fill="#2b2925">My requests</text>
+<text x="513" y="797" text-anchor="middle" font-size="11"><tspan font-weight="600" fill="#2b6cb0">Release</tspan></text>
+<rect x="28" y="886" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="28" y="886" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="90" y="904" text-anchor="middle" font-weight="600" fill="#2b2925">#12</text>
+<text x="90" y="920" text-anchor="middle" font-size="11" fill="#2b2925">Server setup</text>
+<text x="90" y="934" text-anchor="middle" font-size="11" fill="#2b2925">command</text>
+<text x="90" y="951" text-anchor="middle" font-size="11"><tspan fill="#6b665c">+ #17, #19</tspan></text>
+<rect x="169" y="886" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="169" y="886" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="231" y="904" text-anchor="middle" font-weight="600" fill="#2b2925">#7</text>
+<text x="231" y="920" text-anchor="middle" font-size="11" fill="#2b2925">Admin requests</text>
+<text x="231" y="934" text-anchor="middle" font-size="11" fill="#2b2925">channel</text>
+<text x="231" y="951" text-anchor="middle" font-size="11"><tspan fill="#6b665c">+ #18</tspan></text>
+<rect x="310" y="886" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="310" y="886" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="372" y="904" text-anchor="middle" font-weight="600" fill="#2b2925">#8</text>
+<text x="372" y="920" text-anchor="middle" font-size="11" fill="#2b2925">Suggest an edit</text>
+<rect x="451" y="886" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="451" y="886" width="124" height="72" rx="8" fill="none" stroke="#a49e92" stroke-width="1.25"/>
+<text x="513" y="904" text-anchor="middle" font-weight="600" fill="#2b2925">#9</text>
+<text x="513" y="920" text-anchor="middle" font-size="11" fill="#2b2925">Remove a book with</text>
+<text x="513" y="934" text-anchor="middle" font-size="11" fill="#2b2925">Undo</text>
+<rect x="592" y="886" width="124" height="72" rx="8" fill="#fbf9f4"/>
+<rect x="592" y="886" width="124" height="72" rx="8" fill="#2b6cb0" fill-opacity="0.14" stroke="#2b6cb0" stroke-width="2"/>
+<text x="654" y="904" text-anchor="middle" font-weight="600" fill="#2b2925">#10</text>
+<text x="654" y="920" text-anchor="middle" font-size="11" fill="#2b2925">Share book card and</text>
+<text x="654" y="934" text-anchor="middle" font-size="11" fill="#2b2925">DM notifications</text>
+<text x="654" y="951" text-anchor="middle" font-size="11"><tspan font-weight="600" fill="#2b6cb0">Release</tspan></text>
+</svg>
