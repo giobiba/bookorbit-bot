@@ -1,12 +1,11 @@
 // @ts-check
-import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { describe, it } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 
 import lint from '@commitlint/lint';
 import load from '@commitlint/load';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { checkBranchName } from './git-conventions.mjs';
 
@@ -23,7 +22,7 @@ describe('checkBranchName', () => {
     'feat/logging-20',
   ]) {
     it(`accepts ${name}`, () => {
-      assert.equal(checkBranchName(name), undefined);
+      expect(checkBranchName(name)).toBeUndefined();
     });
   }
 
@@ -36,12 +35,12 @@ describe('checkBranchName', () => {
     'claude/project-scaffold-13',
   ]) {
     it(`rejects ${name}`, () => {
-      assert.match(checkBranchName(name) ?? '', /does not match/);
+      expect(checkBranchName(name) ?? '').toMatch(/does not match/);
     });
   }
 
   it('rejects main with its own reason', () => {
-    assert.match(checkBranchName('main') ?? '', /Do not push to main/);
+    expect(checkBranchName('main') ?? '').toMatch(/Do not push to main/);
   });
 });
 
@@ -56,30 +55,34 @@ describe('pre-push hook', () => {
 
   it('passes a good branch', () => {
     const result = run(`refs/heads/x ${SHA} refs/heads/feat/00005-request-book ${ZERO}\n`);
-    assert.equal(result.status, 0, result.stderr);
+    expect(result.status, result.stderr).toBe(0);
   });
 
   it('fails a bad branch and explains why', () => {
     const result = run(`refs/heads/x ${SHA} refs/heads/my-branch ${ZERO}\n`);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /<type>\/<00000>-<slug>/);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/<type>\/<00000>-<slug>/);
   });
 
   it('fails a push to main', () => {
     const result = run(`refs/heads/main ${SHA} refs/heads/main ${SHA}\n`);
-    assert.equal(result.status, 1);
+    expect(result.status).toBe(1);
   });
 
   it('ignores branch deletions and tags', () => {
     const result = run(
       `(delete) ${ZERO} refs/heads/old-name ${SHA}\nrefs/tags/v1 ${SHA} refs/tags/v1 ${ZERO}\n`,
     );
-    assert.equal(result.status, 0, result.stderr);
+    expect(result.status, result.stderr).toBe(0);
   });
 });
 
-describe('commitlint config', async () => {
-  const config = await load({}, { cwd: ROOT });
+describe('commitlint config', () => {
+  /** @type {Awaited<ReturnType<typeof load>>} */
+  let config;
+  beforeAll(async () => {
+    config = await load({}, { cwd: ROOT });
+  });
   /** @param {string} message */
   const check = async (message) => {
     const options = config.parserPreset ? { parserOpts: config.parserPreset.parserOpts } : {};
@@ -94,7 +97,7 @@ describe('commitlint config', async () => {
   ]) {
     it(`accepts "${message}"`, async () => {
       const result = await check(message);
-      assert.equal(result.valid, true, JSON.stringify(result.errors));
+      expect(result.valid, JSON.stringify(result.errors)).toBe(true);
     });
   }
 
@@ -107,11 +110,8 @@ describe('commitlint config', async () => {
   ]) {
     it(`rejects "${message.slice(0, 40)}" for ${rule}`, async () => {
       const result = await check(message);
-      assert.equal(result.valid, false);
-      assert.ok(
-        result.errors.some((error) => error.name === rule),
-        JSON.stringify(result.errors.map((error) => error.name)),
-      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.map((error) => error.name)).toContain(rule);
     });
   }
 });

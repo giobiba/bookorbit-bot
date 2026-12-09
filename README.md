@@ -19,6 +19,7 @@ src/
   bookorbit/       BookOrbit API client and safety switches
   storage/         the bot's own SQLite data
   shared/          small helpers used everywhere
+  testing/         fakes and helpers for tests (not built)
 ```
 
 ## Development
@@ -26,7 +27,8 @@ src/
 ```powershell
 npm install
 npm run dev:reset   # fresh, seeded dev BookOrbit at http://localhost:3100, mail at http://localhost:8025
-npm test
+npm test                  # unit and feature tests (Vitest); test:watch, test:coverage
+npm run test:integration  # against the dev BookOrbit only (see CONTRIBUTING.md)
 npm run lint        # ESLint (typescript-eslint, with type-aware promise checks)
 npm run format      # Prettier
 npm run build       # compile to dist/

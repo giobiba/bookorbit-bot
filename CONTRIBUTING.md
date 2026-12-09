@@ -44,6 +44,56 @@ classes; UPPER_CASE only for module-level constants such as `AREAS`.
 **Placeholders:** until an issue fills it in, a function body is `notImplemented('name (#issue)')`, or
 `return notImplementedAsync('name (#issue)')` in a function that returns a promise.
 
+## Testing
+
+Every change checks which tests it needs and adds them in the same PR. Tests use
+[Vitest](https://vitest.dev) and sit next to the code they test: `custom-id.ts` → `custom-id.test.ts`.
+
+| Command                    | Runs                                                            |
+| -------------------------- | --------------------------------------------------------------- |
+| `npm test`                 | Unit and feature tests. Fast, no network. CI runs these.        |
+| `npm run test:watch`       | The same, re-running on every save.                             |
+| `npm run test:coverage`    | The same, with a coverage report in `coverage/` (no threshold). |
+| `npm run test:integration` | `*.integration.test.ts` against the dev BookOrbit. Never in CI. |
+
+**Feature tests** run a real handler with fakes from `src/testing/` in place of BookOrbit and Discord:
+
+```ts
+import { FakeBookOrbit } from '../testing/fake-bookorbit.js';
+import { fakeButton } from '../testing/fake-interactions.js';
+import { SAMPLE } from '../testing/sample-data.js';
+
+it('opens the search form', async () => {
+  const bookOrbit = new FakeBookOrbit(); // fresh sample data: 2 libraries, 7 books, 3 users
+  const click = fakeButton({ customId: 'panel:search' });
+  await handleSearchButton(click.interaction, bookOrbit);
+  expect(click.replies).toMatchObject([{ kind: 'showModal', payload: { custom_id: 'search:form' } }]);
+});
+```
+
+- Feature code takes a `BookOrbitApi` (`src/bookorbit/api.ts`), never `BookOrbitClient` directly, so tests can
+  pass a `FakeBookOrbit`. Its state (`books`, `requests`, …) and `calls` are public for checks, and
+  `failNext(method, error)` tests error paths.
+- The interaction fakes record every `reply`, `update`, `showModal`, etc. as Discord JSON. Like Discord, they
+  refuse a second reply. If a handler needs a member the fakes don't have yet, add it to
+  `fake-interactions.ts`.
+- Timers (the Undo window, link-code expiry): use `vi.useFakeTimers()` and `vi.advanceTimersByTimeAsync()`.
+
+**Integration tests** check `BookOrbitClient` against the real API of the dev BookOrbit
+([dev/README.md](dev/README.md)). Run `npm run dev:up` and `npm run dev:seed` first. They:
+
+- take the server URL, write key and bot account from `dev/.state/seed-output.json`, which `npm run dev:seed`
+  writes, never from `.env` or `.env.dev`;
+- refuse to start if that URL uses the real BookOrbit's port, read from `BOOKORBIT_URL` in `.env` (skipped when
+  there is no `.env`);
+- refuse to start unless the server accepts that key as the seed's bot account. The real BookOrbit, which also
+  runs on this PC, has never seen the dev key, so it fails this check whatever its address;
+- read the seeded data but never change it. Anything a test creates gets a `taggedTitle()` and is removed in
+  `afterEach`; a sweep at the start of each run removes leftovers from a crashed run. `npm run dev:reset`
+  restores everything if needed.
+
+`vitest.config.js` needs a default export, like `eslint.config.js`.
+
 ## Git conventions
 
 These apply to everyone, Claude sessions included. `npm install` sets up git hooks (husky) that check commit
