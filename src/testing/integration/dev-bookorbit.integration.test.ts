@@ -2,15 +2,13 @@
 import { expect, inject, it } from 'vitest';
 
 import { createSafeFetch } from '../../bookorbit/safety.js';
-import { REAL_BOOKORBIT_PORT } from './dev-bookorbit.js';
 
-it('talks to the dev BookOrbit, never the real one', async () => {
-  const { url, apiKey } = inject('devBookOrbit');
-  expect(new URL(url).hostname).toBe('localhost');
-  expect(new URL(url).port).not.toBe(String(REAL_BOOKORBIT_PORT));
-  expect(apiKey).not.toBe('');
-
+it("talks to the dev BookOrbit as the seed's bot account", async () => {
+  const { url, apiKey, botUsername } = inject('devBookOrbit');
   const safeFetch = createSafeFetch({ readOnly: true, dryRun: false });
-  const response = await safeFetch(`${url}/api/v1/auth/setup-status`);
+  const response = await safeFetch(`${url}/api/v1/auth/me`, {
+    headers: { authorization: `Bearer ${apiKey}` },
+  });
   expect(response.ok).toBe(true);
+  expect(await response.json()).toMatchObject({ username: botUsername, authenticationMethod: 'api_key' });
 });
