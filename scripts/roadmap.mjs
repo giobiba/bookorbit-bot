@@ -1,15 +1,16 @@
 // @ts-check
-// Rewrites README.md's Roadmap section and the Roadmap issue (label `roadmap`) with a Mermaid graph of the planned issue order, coloured by
-// each issue's state. Run by .github/workflows/roadmap.yml whenever an issue is opened, closed or reopened.
+// Draws a Mermaid graph of the planned issue order, coloured by each issue's state, into the Roadmap issue
+// (label `roadmap`) and into the README image. Run by .github/workflows/roadmap.yml on every issue change.
 //
-//   node scripts/roadmap.mjs            rewrite the graph in README.md and update the Roadmap issue
-//                                       (needs GITHUB_TOKEN and GITHUB_REPOSITORY; the workflow commits README.md)
-//   node scripts/roadmap.mjs --dry-run  print the Roadmap issue body instead (GITHUB_TOKEN optional)
+//   node scripts/roadmap.mjs [--mermaid out.mmd]  update the Roadmap issue; with --mermaid, also write the graph's
+//                                                 source for the workflow to render as roadmap.png
+//   node scripts/roadmap.mjs --dry-run            print the Roadmap issue body instead
 //
-// To change the plan, edit PHASES, EDGES and RELEASES below; the issue follows on the next run.
-import { readFileSync, writeFileSync } from 'node:fs';
+// Needs GITHUB_TOKEN and GITHUB_REPOSITORY (the token is optional for --dry-run on a public repo).
+// To change the plan, edit PHASES, EDGES and RELEASES below; the graph follows on the next run.
+import { writeFileSync } from 'node:fs';
 import process from 'node:process';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 /** @typedef {{ number: number, title: string, state: 'open' | 'closed', labels: string[], isPullRequest: boolean }} Issue */
 
@@ -111,16 +112,16 @@ export const RELEASES = new Map([
 const NOT_WORK = new Set(['roadmap', 'decision']);
 
 /**
- * The Mermaid graph and a one-line summary, as Markdown.
+ * The Mermaid source of the graph, and a one-line Markdown summary.
  * @param {Issue[]} issues every issue and pull request in the repo
- * @returns {string}
+ * @returns {{ summary: string, mermaid: string }}
  */
 export function renderGraph(issues) {
   const byNumber = new Map(issues.filter((i) => !i.isPullRequest).map((i) => [i.number, i]));
   const placed = PHASES.flatMap((p) => p.issues.map(([n]) => n));
   const isDone = (/** @type {number} */ n) => byNumber.get(n)?.state === 'closed';
 
-  const lines = ['```mermaid', 'flowchart TD'];
+  const lines = ['flowchart TD'];
   PHASES.forEach((phase, i) => {
     lines.push(`  subgraph p${i + 1}["${phase.name}"]`);
     for (const [n, label] of phase.issues) {
@@ -144,14 +145,12 @@ export function renderGraph(issues) {
   if (releases.length > 0) {
     lines.push(`  class ${releases.map((n) => `i${n}`).join(',')} release`);
   }
-  lines.push('```');
-
-  return [
-    `**${done.length} of ${placed.length}** planned issues closed. Green: closed. Blue: release point. ` +
+  return {
+    summary:
+      `**${done.length} of ${placed.length}** planned issues closed. Green: closed. Blue: release point. ` +
       'An arrow means the issue at its tail lands first.',
-    '',
-    ...lines,
-  ].join('\n');
+    mermaid: lines.join('\n'),
+  };
 }
 
 /**
@@ -186,33 +185,19 @@ export function renderMissing(issues) {
  * @returns {string}
  */
 export function renderIssueBody(issues) {
+  const graph = renderGraph(issues);
   const missing = renderMissing(issues);
   return [
     '<!-- Written by scripts/roadmap.mjs on every issue change. Edits here are overwritten. -->',
-    renderGraph(issues),
+    graph.summary,
+    '',
+    '```mermaid',
+    graph.mermaid,
+    '```',
     '',
     ...(missing === '' ? [] : [missing, '']),
     'To change the plan, edit `PHASES`, `EDGES` and `RELEASES` in `scripts/roadmap.mjs`.',
   ].join('\n');
-}
-
-export const README_START = '<!-- roadmap:start (written by scripts/roadmap.mjs, do not edit by hand) -->';
-export const README_END = '<!-- roadmap:end -->';
-
-/**
- * Replaces the graph between the README markers.
- * @param {string} readme
- * @param {Issue[]} issues
- * @returns {string}
- */
-export function updateReadme(readme, issues) {
-  const start = readme.indexOf(README_START);
-  const end = readme.indexOf(README_END);
-  if (start === -1 || end < start) {
-    throw new Error('README.md has no roadmap markers.');
-  }
-  // Blank lines around the graph keep the result as Prettier formats it.
-  return `${readme.slice(0, start + README_START.length)}\n\n${renderGraph(issues)}\n\n${readme.slice(end)}`;
 }
 
 /**
@@ -272,12 +257,15 @@ async function main() {
     return;
   }
 
-  const readmePath = fileURLToPath(new URL('../README.md', import.meta.url));
-  writeFileSync(readmePath, updateReadme(readFileSync(readmePath, 'utf8'), issues));
+  const mermaidAt = process.argv.indexOf('--mermaid');
+  const mermaidPath = mermaidAt === -1 ? undefined : process.argv[mermaidAt + 1];
+  if (mermaidPath !== undefined) {
+    writeFileSync(mermaidPath, `${renderGraph(issues).mermaid}\n`);
+  }
 
   const roadmap = issues.find((i) => !i.isPullRequest && i.state === 'open' && i.labels.includes('roadmap'));
   if (roadmap === undefined) {
-    process.stdout.write('No open issue labelled "roadmap"; only README.md was updated.\n');
+    process.stdout.write('No open issue labelled "roadmap" to update.\n');
     return;
   }
   const body = renderIssueBody(issues);
@@ -285,7 +273,7 @@ async function main() {
     method: 'PATCH',
     body: JSON.stringify({ body }),
   });
-  process.stdout.write(`Updated #${roadmap.number} and README.md.\n`);
+  process.stdout.write(`Updated #${roadmap.number}.\n`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

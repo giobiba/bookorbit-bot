@@ -1,6 +1,6 @@
-# Redraws the issue graph in README.md and in the Roadmap issue (label `roadmap`) whenever an issue changes.
-# See scripts/roadmap.mjs. Committing README.md to main needs the ROADMAP_DEPLOY_KEY secret: a deploy key with
-# write access that the "Main protection" ruleset lets bypass. Without it, only the Roadmap issue is updated.
+# Redraws the roadmap whenever an issue changes: the Roadmap issue (label `roadmap`) gets the Mermaid graph, and
+# roadmap.png is rendered and pushed to the `roadmap` branch, which README.md shows. That branch holds only the
+# image and is outside the `main` ruleset, so no deploy key or bypass is needed. See scripts/roadmap.mjs.
 name: Roadmap
 
 on:
@@ -8,11 +8,11 @@ on:
     types: [opened, closed, reopened, labeled, unlabeled]
   push:
     branches: [main]
-    paths: [scripts/roadmap.mjs]
+    paths: [scripts/roadmap.mjs, .github/workflows/roadmap.yml]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 concurrency:
@@ -22,36 +22,38 @@ concurrency:
 jobs:
   roadmap:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
           ref: main
-          ssh-key: ${{ secrets.ROADMAP_DEPLOY_KEY }}
 
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
 
-      - name: Redraw the graph
-        run: node scripts/roadmap.mjs
+      - name: Update the Roadmap issue
+        run: node scripts/roadmap.mjs --mermaid "$RUNNER_TEMP/roadmap.mmd"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
 
-      - name: Commit README.md
-        env:
-          HAS_KEY: ${{ secrets.ROADMAP_DEPLOY_KEY != '' }}
+      - name: Render roadmap.png
         run: |
-          if git diff --quiet README.md; then
-            echo "README.md unchanged."
-            exit 0
-          fi
-          if [ "$HAS_KEY" != "true" ]; then
-            echo "::warning::README.md changed but ROADMAP_DEPLOY_KEY is not set, so it was not committed."
-            exit 0
-          fi
+          echo '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          npx --yes @mermaid-js/mermaid-cli@11 -p "$RUNNER_TEMP/puppeteer.json" \
+            -i "$RUNNER_TEMP/roadmap.mmd" -o "$RUNNER_TEMP/roadmap.png" -b white -s 2
+
+      - name: Push roadmap.png to the roadmap branch
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q -b roadmap image && cd image
+          cp ../roadmap.png .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "docs: update the roadmap graph" README.md
-          git push origin HEAD:main
+          git add roadmap.png
+          git commit -q -m "docs: update the roadmap image"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -q --force origin roadmap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
