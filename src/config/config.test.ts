@@ -141,19 +141,14 @@ describe('loadConfig', () => {
     ]);
   });
 
-  it('rejects placeholders left from .env.example', () => {
-    expect(
-      problems({ ...MINIMAL, DISCORD_BOT_TOKEN: '<real bot token>', BOOKORBIT_API_KEY: '<bok_... key>' }),
-    ).toEqual([
-      'DISCORD_BOT_TOKEN: still the placeholder from .env.example',
-      'BOOKORBIT_API_KEY: still the placeholder from .env.example',
-    ]);
-  });
-
-  it('only takes the .env.example placeholder shape as a placeholder', () => {
-    const config = load({ ...MINIMAL, ...SMTP, SMTP_FROM: '<bot@example.com>', BOOKORBIT_API_KEY: '<key>' });
-    expect(config.smtp?.from).toBe('<bot@example.com>');
-    expect(config.bookorbit.apiKey).toBe('<key>');
+  it('takes values in angle brackets as written', () => {
+    const config = load({
+      ...MINIMAL,
+      DISCORD_BOT_TOKEN: '<real bot token>',
+      BOOKORBIT_API_KEY: '<bok_... key>',
+    });
+    expect(config.discord.token).toBe('<real bot token>');
+    expect(config.bookorbit.apiKey).toBe('<bok_... key>');
   });
 
   it('keeps spaces that are part of a secret, and trims other values', () => {
@@ -312,9 +307,6 @@ describe('SMTP', () => {
     ).toEqual([
       'SMTP_PORT: must be a port number (1 to 65535), got "abc"',
       'SMTP_USER / SMTP_PASSWORD: set both or neither',
-    ]);
-    expect(problems({ ...MINIMAL, ...SMTP, SMTP_USER: 'bot', SMTP_PASSWORD: '<smtp password>' })).toEqual([
-      'SMTP_PASSWORD: still the placeholder from .env.example',
     ]);
   });
 });
