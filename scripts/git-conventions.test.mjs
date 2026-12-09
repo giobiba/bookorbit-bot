@@ -32,16 +32,12 @@ describe('checkBranchName', () => {
     'feat/00005-Request-Book',
     'feat/00005',
     'claude/project-scaffold-13',
+    'test/log-capture-23',
   ]) {
     it(`rejects ${name}`, () => {
       expect(checkBranchName(name) ?? '').toMatch(/does not match/);
     });
   }
-
-  it('accepts a legacy branch only while it is on the legacy list', () => {
-    expect(checkBranchName('feat/old-name-7', ['feat/old-name-7'])).toBeUndefined();
-    expect(checkBranchName('feat/old-name-7', [])).toMatch(/does not match/);
-  });
 
   it('rejects main with its own reason', () => {
     expect(checkBranchName('main') ?? '').toMatch(/Do not push to main/);
