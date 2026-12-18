@@ -1,26 +1,31 @@
 // An in-memory BookOrbit for tests: same interface as BookOrbitClient, no server. It is deliberately no
-// more lenient than the real API is assumed to be (#16 checks these against the dev server): emails
-// match exactly, and only pending requests can be cancelled. Its state is public,
+// more lenient than the real API (BookOrbitClient's integration tests check it against the dev server):
+// email lookup, search (libraries asked for, sorted by title, one page) and library lists follow the
+// client's rules, and only pending requests can be cancelled (#69 checks that last one). Its state is public,
 // so a test can set it up and check it directly:
 //
 //   const bookOrbit = new FakeBookOrbit();            // starts with sampleData()
 //   await removeBook(bookOrbit, SAMPLE.frankensteinId);
 //   expect(bookOrbit.books.map((b) => b.id)).not.toContain(SAMPLE.frankensteinId);
 import type {
+  AccessLevel,
   Book,
   BookOrbitApi,
   BookRequest,
   BookUpdate,
   Library,
   NewBookRequest,
+  SearchOptions,
   User,
+  UserLibrary,
 } from '../bookorbit/api.js';
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
+import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
 import { sampleData } from './sample-data.js';
 
-/** A user plus the libraries their account can open. */
+/** A user plus the libraries their account can open. A superuser opens every library as owner. */
 export interface FakeUser extends User {
-  libraryIds: number[];
+  libraryAccess: { libraryId: number; accessLevel: AccessLevel }[];
 }
 
 export interface FakeBookOrbitData {
@@ -64,27 +69,42 @@ export class FakeBookOrbit implements BookOrbitApi {
 
   findUserByEmail(email: string): Promise<User | undefined> {
     return this.#run('findUserByEmail', [email], () => {
-      const user = this.users.find((u) => u.email === email);
+      // Like the client: an exact match, else the only one that differs just in case.
+      const exact = this.users.find((u) => u.email === email);
+      const ignoringCase = this.users.filter((u) => u.email?.toLowerCase() === email.toLowerCase());
+      const user = exact ?? (ignoringCase.length === 1 ? ignoringCase[0] : undefined);
       return user && toUser(user);
     });
   }
 
-  listLibraries(userId: number): Promise<Library[]> {
+  listLibraries(userId: number): Promise<UserLibrary[]> {
     return this.#run('listLibraries', [userId], () => {
-      const { libraryIds } = this.#user(userId);
-      return this.libraries.filter((l) => libraryIds.includes(l.id));
+      const user = this.#user(userId);
+      // Like the client: only libraries the bot's own account can open.
+      const visible = this.#botLibraries();
+      if (user.isSuperuser) return visible.map((l) => ({ ...l, accessLevel: 'owner' as const }));
+      return user.libraryAccess.flatMap(({ libraryId, accessLevel }) => {
+        const library = visible.find((l) => l.id === libraryId);
+        return library ? [{ ...library, accessLevel }] : [];
+      });
     });
   }
 
-  searchBooks(libraryId: number, query: string): Promise<Book[]> {
-    return this.#run('searchBooks', [libraryId, query], () => {
-      this.#library(libraryId);
-      const q = query.trim().toLowerCase();
-      return this.books.filter(
-        (b) =>
-          b.libraryId === libraryId &&
-          (b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))),
-      );
+  searchBooks(query: string, options: SearchOptions): Promise<Book[]> {
+    return this.#run('searchBooks', [query, options], () => {
+      // Like the client: libraries the bot can't open are left out, the text is cut at
+      // MAX_QUERY_LENGTH, and one page of SEARCH_PAGE_SIZE comes back, sorted by title.
+      const visible = new Set(this.#botLibraries().map((l) => l.id));
+      const q = query.trim().slice(0, MAX_QUERY_LENGTH).toLowerCase();
+      return this.books
+        .filter(
+          (b) =>
+            options.libraryIds.includes(b.libraryId) &&
+            visible.has(b.libraryId) &&
+            (b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))),
+        )
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .slice(0, SEARCH_PAGE_SIZE);
     });
   }
 
@@ -160,10 +180,10 @@ export class FakeBookOrbit implements BookOrbitApi {
     return user;
   }
 
-  #library(id: number): Library {
-    const library = this.libraries.find((l) => l.id === id);
-    if (!library) throw new BookOrbitNotFoundError('library', id);
-    return library;
+  #botLibraries(): Library[] {
+    const bot = this.#user(this.botUserId);
+    if (bot.isSuperuser) return this.libraries;
+    return this.libraries.filter((l) => bot.libraryAccess.some((a) => a.libraryId === l.id));
   }
 
   #book(id: number): Book {
@@ -173,8 +193,8 @@ export class FakeBookOrbit implements BookOrbitApi {
   }
 }
 
-function toUser({ id, username, email, isAdmin }: FakeUser): User {
-  return { id, username, email, isAdmin };
+function toUser({ libraryAccess: _libraryAccess, ...user }: FakeUser): User {
+  return user;
 }
 
 function nextId(items: { id: number }[]): number {

@@ -1,4 +1,4 @@
-// Smoke test for the integration setup itself. API contract tests for the client come with #16.
+// Smoke test for the integration setup itself. The client's API contract tests are in src/bookorbit.
 import { expect, inject, it } from 'vitest';
 
 import { createSafeFetch } from '../../bookorbit/safety.js';

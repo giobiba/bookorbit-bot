@@ -44,7 +44,7 @@ can't reach the real server's network or data. Still, prefer the npm commands.
   - `admin`: the superuser.
   - `member`: an ordinary reader (download, request books, send by email).
   - `discordbot`: the account the dev bot acts as (browse, upload, edit, delete, manage requests,
-    API keys).
+    manage users, API keys). Seeding again updates its permissions on an existing server.
 - **Two API keys for `discordbot`**: `discord-dev-bot-read` (read-only on the server side) and
   `discord-dev-bot-write`. Their tokens are written to `dev/.state/seed-output.json`, which git
   ignores. A reset makes new ones.
