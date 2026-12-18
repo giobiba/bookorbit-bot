@@ -37,11 +37,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Read endpoints that BookOrbit serves as POST because they take a filter body. They change nothing,
 // so they stay allowed in read-only and dry-run mode. Paths are relative to /api/v1.
-// Checked against BookOrbit v3.12.0 (server/src/modules/library/library.controller.ts): each one is
-// a query and is marked @KeyReadSafe, so a read-access API key may call it too.
+// Checked against BookOrbit v3.12.0 (server/src/modules/library/library.controller.ts and
+// book/book.controller.ts): each one is a query and is marked @KeyReadSafe, so a read-access API key may
+// call it too.
 const READ_ONLY_POSTS: RegExp[] = [
   /^\/libraries\/\d+\/books(\/facets|\/jump-buckets)?$/,
   /^\/libraries\/regex-metadata\/(validate|preview)$/,
+  /^\/books\/query$/,
 ];
 
 export function isChangingRequest(method: string, url: string): boolean {

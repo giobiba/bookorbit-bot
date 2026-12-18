@@ -1,6 +1,31 @@
-// BookOrbit API client (#16). Every HTTP call must go through createSafeFetch (./safety.ts).
+// BookOrbit API client, written against BookOrbit v3.12.0. Every HTTP call goes through a SafeFetch
+// (./safety.ts), so the read-only and dry-run switches always apply.
+//
+// Errors:
+//   - 404 on a lookup by id: BookOrbitNotFoundError (./api.ts).
+//   - 429: waits for Retry-After and tries again, up to MAX_RATE_LIMIT_RETRIES times, then throws
+//     BookOrbitHttpError with status 429. BookOrbit v3.12.0 only rate-limits sign-in and AI routes, none
+//     of which the bot calls, so this is for a proxy in front of BookOrbit or a later version.
+//   - Any other non-2xx: BookOrbitHttpError (./errors.ts), with BookOrbit's errorCode when it sends one.
+//   - A 2xx with an unexpected body: BookOrbitResponseError, so a changed API fails loudly.
+//   - No answer within REQUEST_TIMEOUT_MS: fetch's TimeoutError.
+import { z } from 'zod';
+
+import { logger } from '../shared/logger.js';
 import { notImplementedAsync } from '../shared/not-implemented.js';
-import type { Book, BookOrbitApi, BookRequest, BookUpdate, Library, NewBookRequest, User } from './api.js';
+import type {
+  Book,
+  BookOrbitApi,
+  BookRequest,
+  BookUpdate,
+  Library,
+  NewBookRequest,
+  SearchOptions,
+  User,
+  UserLibrary,
+} from './api.js';
+import { ACCESS_LEVELS, BookOrbitNotFoundError } from './api.js';
+import { BookOrbitHttpError, BookOrbitResponseError } from './errors.js';
 import type { SafeFetch } from './safety.js';
 
 export interface BookOrbitClientOptions {
@@ -9,54 +34,272 @@ export interface BookOrbitClientOptions {
   apiKey: string;
   /** Made by createSafeFetch; plain fetch is refused so the read-only and dry-run guards always apply. */
   fetch: SafeFetch;
+  /** How long to wait for each answer. Default REQUEST_TIMEOUT_MS. */
+  timeoutMs?: number;
+}
+
+export const REQUEST_TIMEOUT_MS = 10_000;
+export const MAX_RATE_LIMIT_RETRIES = 2;
+/** Longest wait for one retry, whatever Retry-After says, so a member never waits minutes. */
+export const MAX_RETRY_WAIT_MS = 10_000;
+/** Wait before a retry when a 429 has no usable Retry-After. */
+const DEFAULT_RETRY_WAIT_MS = 1_000;
+/** Most books one search returns. */
+export const SEARCH_PAGE_SIZE = 50;
+/** Users per page when looking a user up by email (BookOrbit's maximum). */
+const USER_PAGE_SIZE = 100;
+/** BookOrbit refuses longer quick-search text. */
+const MAX_QUERY_LENGTH = 200;
+
+// What BookOrbit v3.12.0 sends, narrowed to the fields the bot reads. Unknown fields are ignored.
+const userSchema = z.object({
+  id: z.number(),
+  username: z.string(),
+  email: z.string().nullish(),
+  isSuperuser: z.boolean(),
+  permissions: z.array(z.string()).default([]),
+});
+const userPageSchema = z.object({ users: z.array(userSchema), total: z.number() });
+const librariesSchema = z.array(z.object({ id: z.number(), name: z.string() }));
+const libraryGrantsSchema = z.array(z.object({ libraryId: z.number(), accessLevel: z.enum(ACCESS_LEVELS) }));
+const bookCardSchema = z.object({
+  id: z.number(),
+  libraryId: z.number(),
+  title: z.string().nullable(),
+  authors: z.array(z.string()),
+});
+const booksPageSchema = z.object({ items: z.array(bookCardSchema), total: z.number() });
+const bookDetailSchema = z.object({
+  id: z.number(),
+  libraryId: z.number(),
+  title: z.string().nullable(),
+  authors: z.array(z.object({ name: z.string() })),
+});
+
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+interface RequestOptions {
+  query?: Record<string, string | number>;
+  body?: unknown;
+  /** Turns a 404 into BookOrbitNotFoundError for this record. */
+  notFound?: { kind: BookOrbitNotFoundError['kind']; id: number };
+}
+
+interface Answer {
+  /** The parsed JSON body; undefined when there is none. */
+  data: unknown;
+  /** True when dry-run answered instead of BookOrbit. */
+  dryRun: boolean;
 }
 
 export class BookOrbitClient implements BookOrbitApi {
   // Private, so logging or inspecting the client never prints the API key.
-  // eslint-disable-next-line no-unused-private-class-members -- the request methods read it once #16 lands.
   readonly #options: BookOrbitClientOptions;
 
   constructor(options: BookOrbitClientOptions) {
     this.#options = options;
   }
 
-  getMe(): Promise<User> {
-    return notImplementedAsync('BookOrbitClient.getMe (#16)');
+  async getMe(): Promise<User> {
+    return toUser(await this.#get('/auth/me', userSchema));
   }
 
-  findUserByEmail(_email: string): Promise<User | undefined> {
-    return notImplementedAsync('BookOrbitClient.findUserByEmail (#16)');
+  async findUserByEmail(email: string): Promise<User | undefined> {
+    // BookOrbit's search also matches names and usernames, and ignores case: keep only the exact email.
+    for (let page = 0; ; page++) {
+      const result = await this.#get('/users', userPageSchema, {
+        query: { search: email, page, pageSize: USER_PAGE_SIZE },
+      });
+      const match = result.users.find((u) => u.email === email);
+      if (match) return toUser(match);
+      if (result.users.length < USER_PAGE_SIZE || (page + 1) * USER_PAGE_SIZE >= result.total)
+        return undefined;
+    }
   }
 
-  listLibraries(_userId: number): Promise<Library[]> {
-    return notImplementedAsync('BookOrbitClient.listLibraries (#16)');
+  async listLibraries(userId: number): Promise<UserLibrary[]> {
+    const notFound = { kind: 'user', id: userId } as const;
+    const user = await this.#get(`/users/${userId}`, userSchema, { notFound });
+    const visible = await this.#botLibraries();
+    // A superuser opens every library and has no per-library grants.
+    if (user.isSuperuser) return visible.map((l) => ({ ...l, accessLevel: 'owner' }));
+
+    const grants = await this.#get(`/users/${userId}/library-access`, libraryGrantsSchema, { notFound });
+    const byId = new Map(visible.map((l) => [l.id, l]));
+    const hidden = grants.filter((g) => !byId.has(g.libraryId)).map((g) => g.libraryId);
+    if (hidden.length > 0) {
+      logger.warn({ userId, libraryIds: hidden }, "libraries left out: the bot's account cannot open them");
+    }
+    return grants.flatMap((g) => {
+      const library = byId.get(g.libraryId);
+      return library ? [{ ...library, accessLevel: g.accessLevel }] : [];
+    });
   }
 
-  searchBooks(_libraryId: number, _query: string): Promise<Book[]> {
-    return notImplementedAsync('BookOrbitClient.searchBooks (#16)');
+  async searchBooks(query: string, { libraryIds }: SearchOptions): Promise<Book[]> {
+    if (libraryIds.length === 0) return [];
+    // BookOrbit's library filter matches names, so turn the ids into names. The results are checked by
+    // id afterwards, in case another library shares a name.
+    const wanted = new Set(libraryIds);
+    const names = (await this.#botLibraries()).filter((l) => wanted.has(l.id)).map((l) => l.name);
+    if (names.length === 0) return [];
+
+    const q = query.trim().slice(0, MAX_QUERY_LENGTH);
+    const page = await this.#send('POST', '/books/query', booksPageSchema, {
+      body: {
+        ...(q === '' ? {} : { q }),
+        filter: {
+          type: 'group',
+          join: 'AND',
+          rules: [{ type: 'rule', field: 'library', operator: 'includesAny', value: names }],
+        },
+        sort: [{ field: 'title', dir: 'asc' }],
+        pagination: { page: 0, size: SEARCH_PAGE_SIZE },
+      },
+    });
+    return page.items
+      .filter((card) => wanted.has(card.libraryId))
+      .map((card) => ({
+        id: card.id,
+        libraryId: card.libraryId,
+        title: card.title ?? '',
+        authors: card.authors,
+      }));
   }
 
-  getBook(_bookId: number): Promise<Book> {
-    return notImplementedAsync('BookOrbitClient.getBook (#16)');
+  async getBook(bookId: number): Promise<Book> {
+    const detail = await this.#get(`/books/${bookId}`, bookDetailSchema, {
+      notFound: { kind: 'book', id: bookId },
+    });
+    return {
+      id: detail.id,
+      libraryId: detail.libraryId,
+      title: detail.title ?? '',
+      authors: detail.authors.map((a) => a.name),
+    };
   }
 
-  updateBook(_bookId: number, _update: BookUpdate): Promise<Book> {
-    return notImplementedAsync('BookOrbitClient.updateBook (#16)');
+  async updateBook(bookId: number, update: BookUpdate): Promise<Book> {
+    const body: BookUpdate = {};
+    if (update.title !== undefined) body.title = update.title;
+    if (update.authors !== undefined) body.authors = update.authors;
+    const answer = await this.#request('PATCH', `/books/${bookId}/metadata`, {
+      body,
+      notFound: { kind: 'book', id: bookId },
+    });
+    const current = await this.getBook(bookId);
+    // In dry-run nothing changed, so show what the book would look like.
+    return answer.dryRun ? { ...current, ...body } : current;
   }
 
-  deleteBook(_bookId: number): Promise<void> {
-    return notImplementedAsync('BookOrbitClient.deleteBook (#16)');
+  async deleteBook(bookId: number): Promise<void> {
+    await this.#request('DELETE', '/books', {
+      body: { bookIds: [bookId] },
+      notFound: { kind: 'book', id: bookId },
+    });
   }
 
   createBookRequest(_userId: number, _request: NewBookRequest): Promise<BookRequest> {
-    return notImplementedAsync('BookOrbitClient.createBookRequest (#16)');
+    return notImplementedAsync('BookOrbitClient.createBookRequest (#69)');
   }
 
   listBookRequests(): Promise<BookRequest[]> {
-    return notImplementedAsync('BookOrbitClient.listBookRequests (#16)');
+    return notImplementedAsync('BookOrbitClient.listBookRequests (#69)');
   }
 
   cancelBookRequest(_requestId: number): Promise<void> {
-    return notImplementedAsync('BookOrbitClient.cancelBookRequest (#16)');
+    return notImplementedAsync('BookOrbitClient.cancelBookRequest (#69)');
   }
+
+  /** Libraries the bot's own account can open. */
+  #botLibraries(): Promise<Library[]> {
+    return this.#get('/libraries', librariesSchema);
+  }
+
+  #get<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T> {
+    return this.#send('GET', path, schema, options);
+  }
+
+  async #send<T>(
+    method: HttpMethod,
+    path: string,
+    schema: z.ZodType<T>,
+    options?: RequestOptions,
+  ): Promise<T> {
+    const { data } = await this.#request(method, path, options);
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) throw new BookOrbitResponseError(method, path, { cause: parsed.error });
+    return parsed.data;
+  }
+
+  async #request(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<Answer> {
+    const { baseUrl, apiKey, fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
+    const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`);
+    for (const [name, value] of Object.entries(options.query ?? {}))
+      url.searchParams.set(name, String(value));
+    const headers: Record<string, string> = { authorization: `Bearer ${apiKey}`, accept: 'application/json' };
+    if (options.body !== undefined) headers['content-type'] = 'application/json';
+
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetch(url, {
+        method,
+        headers,
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+        await response.body?.cancel();
+        const waitMs = retryAfterMs(response.headers.get('retry-after'));
+        logger.warn({ method, path, waitMs, attempt: attempt + 1 }, 'BookOrbit rate limit, retrying');
+        await sleep(waitMs);
+        continue;
+      }
+      const data = await readJson(response);
+      if (response.ok) return { data, dryRun: response.headers.get('x-bookorbit-dry-run') === '1' };
+      if (response.status === 404 && options.notFound) {
+        throw new BookOrbitNotFoundError(options.notFound.kind, options.notFound.id);
+      }
+      throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
+    }
+  }
+}
+
+function toUser(user: z.infer<typeof userSchema>): User {
+  return {
+    id: user.id,
+    username: user.username,
+    ...(user.email == null ? {} : { email: user.email }),
+    isSuperuser: user.isSuperuser,
+    // /auth/me lists a superuser's permissions as ['*']; isSuperuser already says that.
+    permissions: user.permissions.filter((p) => p !== '*'),
+  };
+}
+
+/** The body as JSON, or undefined when it is empty or not JSON (error pages, 204). */
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text === '') return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function errorCodeOf(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('errorCode' in body)) return undefined;
+  return typeof body.errorCode === 'string' ? body.errorCode : undefined;
+}
+
+/** Retry-After in seconds or as a date, capped at MAX_RETRY_WAIT_MS. */
+export function retryAfterMs(header: string | null, now = Date.now()): number {
+  if (header === null || header.trim() === '') return DEFAULT_RETRY_WAIT_MS;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - now;
+  if (Number.isNaN(ms)) return DEFAULT_RETRY_WAIT_MS;
+  return Math.min(Math.max(ms, 0), MAX_RETRY_WAIT_MS);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

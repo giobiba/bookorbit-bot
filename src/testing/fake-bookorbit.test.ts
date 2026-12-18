@@ -5,20 +5,37 @@ import { FakeBookOrbit } from './fake-bookorbit.js';
 import { SAMPLE } from './sample-data.js';
 
 describe('FakeBookOrbit', () => {
-  it('shows each user only the libraries their account can open', async () => {
+  it('shows each user only the libraries their account can open, with their access level', async () => {
     const bookOrbit = new FakeBookOrbit();
-    const names = (await bookOrbit.listLibraries(SAMPLE.memberId)).map((l) => l.name);
-    expect(names).toEqual(['Public Domain']);
-    expect(await bookOrbit.listLibraries(SAMPLE.adminId)).toHaveLength(2);
+    expect(await bookOrbit.listLibraries(SAMPLE.memberId)).toEqual([
+      { id: SAMPLE.publicDomainLibraryId, name: 'Public Domain', accessLevel: 'viewer' },
+    ]);
+    await expect(bookOrbit.listLibraries(999)).rejects.toThrow(BookOrbitNotFoundError);
   });
 
-  it('searches titles and authors in one library, ignoring case', async () => {
+  it('gives a superuser every library as owner', async () => {
+    const libraries = await new FakeBookOrbit().listLibraries(SAMPLE.adminId);
+    expect(libraries.map((l) => [l.id, l.accessLevel])).toEqual([
+      [SAMPLE.publicDomainLibraryId, 'owner'],
+      [SAMPLE.staffLibraryId, 'owner'],
+    ]);
+  });
+
+  it('searches titles and authors in the given libraries only, ignoring case', async () => {
     const bookOrbit = new FakeBookOrbit();
-    const byTitle = await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'MOBY');
-    const byAuthor = await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'shelley');
+    const publicDomain = { libraryIds: [SAMPLE.publicDomainLibraryId] };
+    const byTitle = await bookOrbit.searchBooks('MOBY', publicDomain);
+    const byAuthor = await bookOrbit.searchBooks('shelley', publicDomain);
     expect(byTitle.map((b) => b.id)).toEqual([SAMPLE.mobyDickId]);
     expect(byAuthor.map((b) => b.id)).toEqual([SAMPLE.frankensteinId]);
-    expect(await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'handbook')).toEqual([]);
+    expect(await bookOrbit.searchBooks('handbook', publicDomain)).toEqual([]);
+  });
+
+  it('searches several libraries at once and leaves out unknown ones', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const both = { libraryIds: [SAMPLE.publicDomainLibraryId, SAMPLE.staffLibraryId, 999] };
+    expect((await bookOrbit.searchBooks('', both)).map((b) => b.id)).toHaveLength(7);
+    expect(await bookOrbit.searchBooks('', { libraryIds: [] })).toEqual([]);
   });
 
   it('updates and deletes books in its own state', async () => {
@@ -56,7 +73,9 @@ describe('FakeBookOrbit', () => {
       title: 'F',
       authors: ['Mary Wollstonecraft Shelley'],
     });
-    expect(await bookOrbit.searchBooks(SAMPLE.publicDomainLibraryId, 'shelley')).toHaveLength(1);
+    expect(
+      await bookOrbit.searchBooks('shelley', { libraryIds: [SAMPLE.publicDomainLibraryId] }),
+    ).toHaveLength(1);
   });
 
   it('returns copies, so changing a result never changes its state', async () => {
@@ -88,7 +107,9 @@ describe('FakeBookOrbit', () => {
       id: SAMPLE.botId,
       username: 'discordbot',
       email: 'discordbot@bookorbit.test',
-      isAdmin: false,
+      isSuperuser: false,
+      permissions: expect.arrayContaining(['manage_users', 'library_delete_books']) as string[],
     });
+    expect(await bookOrbit.getMe()).not.toHaveProperty('libraryAccess');
   });
 });

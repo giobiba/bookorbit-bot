@@ -150,7 +150,11 @@ async function ensureUser(token, account, name, permissionNames, libraryIds) {
     allow: [409],
   });
   if (created.status === 409) {
-    log(`user "${account.username}" already exists`);
+    // Re-apply the permissions, so a server seeded before a permission was added here gets it too.
+    const { data } = await api('GET', `/users?search=${encodeURIComponent(account.username)}`, { token });
+    const existing = (data?.users ?? []).find((u) => u.username === account.username);
+    if (existing) await api('PUT', `/users/${existing.id}/permissions`, { token, body: { permissionNames } });
+    log(`user "${account.username}" already exists, permissions updated`);
     return;
   }
   // New users get an invite link instead of a password. Use it to set the known dev password.
@@ -241,6 +245,8 @@ async function main() {
       'library_delete_books',
       'book_request_access',
       'manage_book_requests',
+      // Find members by email and read their library access, for account linking (#1, #16).
+      'manage_users',
       'notification_access',
     ],
     [library.id],

@@ -1,26 +1,30 @@
 // An in-memory BookOrbit for tests: same interface as BookOrbitClient, no server. It is deliberately no
-// more lenient than the real API is assumed to be (#16 checks these against the dev server): emails
-// match exactly, and only pending requests can be cancelled. Its state is public,
+// more lenient than the real API (BookOrbitClient's integration tests check it against the dev server):
+// emails match exactly, search only covers the libraries asked for, and only pending requests can be
+// cancelled (#69 checks that last one). Its state is public,
 // so a test can set it up and check it directly:
 //
 //   const bookOrbit = new FakeBookOrbit();            // starts with sampleData()
 //   await removeBook(bookOrbit, SAMPLE.frankensteinId);
 //   expect(bookOrbit.books.map((b) => b.id)).not.toContain(SAMPLE.frankensteinId);
 import type {
+  AccessLevel,
   Book,
   BookOrbitApi,
   BookRequest,
   BookUpdate,
   Library,
   NewBookRequest,
+  SearchOptions,
   User,
+  UserLibrary,
 } from '../bookorbit/api.js';
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
 import { sampleData } from './sample-data.js';
 
-/** A user plus the libraries their account can open. */
+/** A user plus the libraries their account can open. A superuser opens every library as owner. */
 export interface FakeUser extends User {
-  libraryIds: number[];
+  libraryAccess: { libraryId: number; accessLevel: AccessLevel }[];
 }
 
 export interface FakeBookOrbitData {
@@ -69,20 +73,24 @@ export class FakeBookOrbit implements BookOrbitApi {
     });
   }
 
-  listLibraries(userId: number): Promise<Library[]> {
+  listLibraries(userId: number): Promise<UserLibrary[]> {
     return this.#run('listLibraries', [userId], () => {
-      const { libraryIds } = this.#user(userId);
-      return this.libraries.filter((l) => libraryIds.includes(l.id));
+      const user = this.#user(userId);
+      if (user.isSuperuser) return this.libraries.map((l) => ({ ...l, accessLevel: 'owner' as const }));
+      return user.libraryAccess.flatMap(({ libraryId, accessLevel }) => {
+        const library = this.libraries.find((l) => l.id === libraryId);
+        return library ? [{ ...library, accessLevel }] : [];
+      });
     });
   }
 
-  searchBooks(libraryId: number, query: string): Promise<Book[]> {
-    return this.#run('searchBooks', [libraryId, query], () => {
-      this.#library(libraryId);
+  searchBooks(query: string, options: SearchOptions): Promise<Book[]> {
+    return this.#run('searchBooks', [query, options], () => {
+      // Like the client: ids of libraries that don't exist are left out rather than refused.
       const q = query.trim().toLowerCase();
       return this.books.filter(
         (b) =>
-          b.libraryId === libraryId &&
+          options.libraryIds.includes(b.libraryId) &&
           (b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))),
       );
     });
@@ -160,12 +168,6 @@ export class FakeBookOrbit implements BookOrbitApi {
     return user;
   }
 
-  #library(id: number): Library {
-    const library = this.libraries.find((l) => l.id === id);
-    if (!library) throw new BookOrbitNotFoundError('library', id);
-    return library;
-  }
-
   #book(id: number): Book {
     const book = this.books.find((b) => b.id === id);
     if (!book) throw new BookOrbitNotFoundError('book', id);
@@ -173,8 +175,8 @@ export class FakeBookOrbit implements BookOrbitApi {
   }
 }
 
-function toUser({ id, username, email, isAdmin }: FakeUser): User {
-  return { id, username, email, isAdmin };
+function toUser({ libraryAccess: _libraryAccess, ...user }: FakeUser): User {
+  return user;
 }
 
 function nextId(items: { id: number }[]): number {
