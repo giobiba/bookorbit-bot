@@ -49,3 +49,13 @@ it('clear forgets everything', async () => {
   cache.clear();
   expect(await cache.get('a', load)).toBe(2);
 });
+
+it('drops expired entries on the next miss, so unread keys do not pile up', async () => {
+  vi.useFakeTimers();
+  const cache = new TtlCache<number, number>(1000);
+  await cache.get(1, () => Promise.resolve(1));
+  await cache.get(2, () => Promise.resolve(2));
+  vi.advanceTimersByTime(1000);
+  await cache.get(3, () => Promise.resolve(3));
+  expect(cache.size).toBe(1);
+});

@@ -58,7 +58,7 @@ export const LIBRARY_CACHE_MS = 5 * 60_000;
 /** How long one member's libraries and access levels are reused. */
 export const MEMBER_LIBRARY_CACHE_MS = 60_000;
 /** BookOrbit refuses longer quick-search text. */
-const MAX_QUERY_LENGTH = 200;
+export const MAX_QUERY_LENGTH = 200;
 
 // What BookOrbit v3.12.0 sends, narrowed to the fields the bot reads. Unknown fields are ignored.
 const userSchema = z.object({
@@ -118,16 +118,22 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async findUserByEmail(email: string): Promise<User | undefined> {
-    // BookOrbit's search also matches names and usernames, and ignores case: keep only the exact email.
+    // BookOrbit's search also matches names and usernames, and ignores case. An exact email wins; otherwise
+    // one that differs only in case, as long as only one user has it.
+    const wanted = email.toLowerCase();
+    const sameIgnoringCase: z.infer<typeof userSchema>[] = [];
+    // BookOrbit v3.12.0 counts pages from 0 (server/src/modules/user/dto/list-users.dto.ts: page = 0, Min(0),
+    // offset = page * pageSize in user.repository.ts).
     for (let page = 0; ; page++) {
       const result = await this.#get('/users', userPageSchema, {
         query: { search: email, page, pageSize: USER_PAGE_SIZE },
       });
-      const match = result.users.find((u) => u.email === email);
-      if (match) return toUser(match);
-      if (result.users.length < USER_PAGE_SIZE || (page + 1) * USER_PAGE_SIZE >= result.total)
-        return undefined;
+      const exact = result.users.find((u) => u.email === email);
+      if (exact) return toUser(exact);
+      sameIgnoringCase.push(...result.users.filter((u) => u.email?.toLowerCase() === wanted));
+      if (result.users.length < USER_PAGE_SIZE || (page + 1) * USER_PAGE_SIZE >= result.total) break;
     }
+    return sameIgnoringCase.length === 1 ? toUser(sameIgnoringCase[0]) : undefined;
   }
 
   async listLibraries(userId: number): Promise<UserLibrary[]> {
@@ -163,13 +169,28 @@ export class BookOrbitClient implements BookOrbitApi {
 
   async searchBooks(query: string, { libraryIds }: SearchOptions): Promise<Book[]> {
     if (libraryIds.length === 0) return [];
-    // BookOrbit's library filter matches names, so turn the ids into names. The results are checked by
-    // id afterwards, in case another library shares a name.
     const wanted = new Set(libraryIds);
-    const names = (await this.#botLibraries()).filter((l) => wanted.has(l.id)).map((l) => l.name);
-    if (names.length === 0) return [];
-
     const q = query.trim().slice(0, MAX_QUERY_LENGTH);
+    // BookOrbit's library filter matches names, so turn the ids into names, from the cached library list.
+    let libraries = await this.#botLibraries();
+    // A library added or renamed since the list was cached would be missed: read it again once when an id
+    // is unknown or nothing was found.
+    if (libraryIds.some((id) => !libraries.some((l) => l.id === id)))
+      libraries = await this.#freshBotLibraries();
+    let names = libraryNames(libraries, wanted);
+    if (names.length === 0) return [];
+    let books = await this.#search(q, names, wanted);
+    if (books.length === 0) {
+      const freshNames = libraryNames(await this.#freshBotLibraries(), wanted);
+      if (freshNames.join('\n') !== names.join('\n')) {
+        names = freshNames;
+        books = names.length === 0 ? [] : await this.#search(q, names, wanted);
+      }
+    }
+    return books;
+  }
+
+  async #search(q: string, names: string[], wanted: Set<number>): Promise<Book[]> {
     const page = await this.#send('POST', '/books/query', booksPageSchema, {
       body: {
         ...(q === '' ? {} : { q }),
@@ -182,6 +203,7 @@ export class BookOrbitClient implements BookOrbitApi {
         pagination: { page: 0, size: SEARCH_PAGE_SIZE },
       },
     });
+    // Checked by id, in case another library shares a name.
     return page.items
       .filter((card) => wanted.has(card.libraryId))
       .map((card) => ({
@@ -218,10 +240,12 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async deleteBook(bookId: number): Promise<void> {
-    await this.#request('DELETE', '/books', {
+    const answer = await this.#request('DELETE', '/books', {
       body: { bookIds: [bookId] },
       notFound: { kind: 'book', id: bookId },
     });
+    // Dry-run answers without asking BookOrbit; check the book exists, as a real delete would.
+    if (answer.dryRun) await this.getBook(bookId);
   }
 
   createBookRequest(_userId: number, _request: NewBookRequest): Promise<BookRequest> {
@@ -239,6 +263,11 @@ export class BookOrbitClient implements BookOrbitApi {
   /** Libraries the bot's own account can open. Callers must not change the result: it is cached. */
   #botLibraries(): Promise<Library[]> {
     return this.#botLibraryCache.get('libraries', () => this.#get('/libraries', librariesSchema));
+  }
+
+  #freshBotLibraries(): Promise<Library[]> {
+    this.#botLibraryCache.clear();
+    return this.#botLibraries();
   }
 
   #get<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T> {
@@ -287,6 +316,10 @@ export class BookOrbitClient implements BookOrbitApi {
       throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
     }
   }
+}
+
+function libraryNames(libraries: Library[], ids: Set<number>): string[] {
+  return libraries.filter((l) => ids.has(l.id)).map((l) => l.name);
 }
 
 function toUser(user: z.infer<typeof userSchema>): User {

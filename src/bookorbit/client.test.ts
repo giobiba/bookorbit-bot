@@ -174,6 +174,17 @@ describe('findUserByEmail', () => {
     expect(sent.map((s) => new URL(s.url, BASE).searchParams.get('page'))).toEqual(['0', '1']);
   });
 
+  it('falls back to an email that differs only in case, when just one user has it', async () => {
+    const { client } = clientFor({ 'GET /users': { body: { users: [member], total: 1 } } });
+    expect(await client.findUserByEmail('Member@BookOrbit.test')).toMatchObject({ id: 2 });
+  });
+
+  it('finds no one when several users differ from the email only in case', async () => {
+    const twin = { ...member, id: 9, email: 'MEMBER@bookorbit.test' };
+    const { client } = clientFor({ 'GET /users': { body: { users: [member, twin], total: 2 } } });
+    expect(await client.findUserByEmail('Member@bookorbit.test')).toBeUndefined();
+  });
+
   it('returns undefined when no user has that email', async () => {
     const { client, sent } = clientFor({ 'GET /users': { body: { users: [], total: 0 } } });
     expect(await client.findUserByEmail('nobody@bookorbit.test')).toBeUndefined();
@@ -261,8 +272,46 @@ describe('searchBooks', () => {
   it('asks nothing when no library the bot can open is given', async () => {
     const { client, sent } = clientFor({ 'GET /libraries': { body: LIBRARIES } });
     expect(await client.searchBooks('x', { libraryIds: [] })).toEqual([]);
+    expect(sent).toEqual([]);
+    // An unknown id reads the library list again once, in case the library is new.
     expect(await client.searchBooks('x', { libraryIds: [42] })).toEqual([]);
-    expect(sent.map((s) => s.url)).toEqual(['/api/v1/libraries']);
+    expect(sent.map((s) => s.url)).toEqual(['/api/v1/libraries', '/api/v1/libraries']);
+  });
+
+  it('finds a library added since the list was cached', async () => {
+    const added = [...LIBRARIES, { id: 3, name: 'New Shelf' }];
+    const { client, sent } = clientFor({
+      'GET /libraries': [{ body: LIBRARIES }, { body: added }],
+      'POST /books/query': { body: { items: [card(9, 3, 'A')], total: 1 } },
+    });
+    await client.searchBooks('a', { libraryIds: [1] });
+    expect((await client.searchBooks('a', { libraryIds: [3] })).map((b) => b.id)).toEqual([9]);
+    expect(sent.at(-1)?.body).toMatchObject({ filter: { rules: [{ value: ['New Shelf'] }] } });
+  });
+
+  it('searches again under the new name when a cached library was renamed', async () => {
+    const renamed = [{ id: 1, name: 'Classics' }, LIBRARIES[1]];
+    const { client, sent } = clientFor({
+      'GET /libraries': [{ body: LIBRARIES }, { body: renamed }],
+      'POST /books/query': [
+        { body: { items: [], total: 0 } },
+        { body: { items: [card(7, 1, 'A')], total: 1 } },
+      ],
+    });
+    expect((await client.searchBooks('a', { libraryIds: [1] })).map((b) => b.id)).toEqual([7]);
+    const filters = sent
+      .filter((r) => r.url === '/api/v1/books/query')
+      .map((r) => (r.body as { filter: { rules: { value: string[] }[] } }).filter.rules[0]?.value);
+    expect(filters).toEqual([['Public Domain'], ['Classics']]);
+  });
+
+  it('does not search again when nothing was found and no name changed', async () => {
+    const { client, sent } = clientFor({
+      'GET /libraries': { body: LIBRARIES },
+      'POST /books/query': { body: { items: [], total: 0 } },
+    });
+    expect(await client.searchBooks('zzz', { libraryIds: [1] })).toEqual([]);
+    expect(sent.filter((r) => r.url === '/api/v1/books/query')).toHaveLength(1);
   });
 
   it('still searches in read-only mode, because the query POST changes nothing', async () => {
@@ -333,6 +382,16 @@ describe('deleteBook', () => {
     expect(sent).toMatchObject([{ method: 'DELETE', url: '/api/v1/books', body: { bookIds: [7] } }]);
   });
 
+  it('in dry-run sends nothing but still refuses an unknown book', async () => {
+    const { client, sent } = clientFor(
+      { 'GET /books/7': { body: FRANKENSTEIN_DETAIL } },
+      { readOnly: false, dryRun: true },
+    );
+    await client.deleteBook(7);
+    await expect(client.deleteBook(99)).rejects.toThrow(new BookOrbitNotFoundError('book', 99));
+    expect(sent.map((r) => r.method)).toEqual(['GET', 'GET']);
+  });
+
   it('throws BookOrbitNotFoundError for an unknown book', async () => {
     const { client } = clientFor({
       'DELETE /books': { status: 404, body: { message: 'One or more books were not found' } },
@@ -396,7 +455,7 @@ describe('caching', () => {
     'GET /libraries': { body: LIBRARIES },
     'GET /users/2/library-access': { body: [{ libraryId: 1, accessLevel: 'viewer' }] },
     'GET /auth/me': { body: ME },
-    'POST /books/query': { body: { items: [], total: 0 } },
+    'POST /books/query': { body: { items: [card(7, 1, 'Frankenstein')], total: 1 } },
     'GET /books/7': { body: FRANKENSTEIN_DETAIL },
   };
   const count = (sent: SentRequest[], url: string): number => sent.filter((s) => s.url === url).length;

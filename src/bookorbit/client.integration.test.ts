@@ -36,11 +36,11 @@ describe('accounts and libraries', () => {
     );
   });
 
-  it('findUserByEmail finds a user by exact email only', async () => {
+  it('findUserByEmail finds a user by email, ignoring case', async () => {
     // The seed gives every account <username>@bookorbit.test.
     const email = `${botUsername}@bookorbit.test`;
     expect(await client.findUserByEmail(email)).toMatchObject({ id: botId, email });
-    expect(await client.findUserByEmail(email.toUpperCase())).toBeUndefined();
+    expect(await client.findUserByEmail(email.toUpperCase())).toMatchObject({ id: botId, email });
     expect(await client.findUserByEmail('nobody@bookorbit.test')).toBeUndefined();
   });
 

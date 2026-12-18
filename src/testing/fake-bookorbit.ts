@@ -1,7 +1,7 @@
 // An in-memory BookOrbit for tests: same interface as BookOrbitClient, no server. It is deliberately no
 // more lenient than the real API (BookOrbitClient's integration tests check it against the dev server):
-// emails match exactly, search only covers the libraries asked for, and only pending requests can be
-// cancelled (#69 checks that last one). Its state is public,
+// email lookup, search (libraries asked for, sorted by title, one page) and library lists follow the
+// client's rules, and only pending requests can be cancelled (#69 checks that last one). Its state is public,
 // so a test can set it up and check it directly:
 //
 //   const bookOrbit = new FakeBookOrbit();            // starts with sampleData()
@@ -20,6 +20,7 @@ import type {
   UserLibrary,
 } from '../bookorbit/api.js';
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
+import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
 import { sampleData } from './sample-data.js';
 
 /** A user plus the libraries their account can open. A superuser opens every library as owner. */
@@ -68,7 +69,10 @@ export class FakeBookOrbit implements BookOrbitApi {
 
   findUserByEmail(email: string): Promise<User | undefined> {
     return this.#run('findUserByEmail', [email], () => {
-      const user = this.users.find((u) => u.email === email);
+      // Like the client: an exact match, else the only one that differs just in case.
+      const exact = this.users.find((u) => u.email === email);
+      const ignoringCase = this.users.filter((u) => u.email?.toLowerCase() === email.toLowerCase());
+      const user = exact ?? (ignoringCase.length === 1 ? ignoringCase[0] : undefined);
       return user && toUser(user);
     });
   }
@@ -76,9 +80,11 @@ export class FakeBookOrbit implements BookOrbitApi {
   listLibraries(userId: number): Promise<UserLibrary[]> {
     return this.#run('listLibraries', [userId], () => {
       const user = this.#user(userId);
-      if (user.isSuperuser) return this.libraries.map((l) => ({ ...l, accessLevel: 'owner' as const }));
+      // Like the client: only libraries the bot's own account can open.
+      const visible = this.#botLibraries();
+      if (user.isSuperuser) return visible.map((l) => ({ ...l, accessLevel: 'owner' as const }));
       return user.libraryAccess.flatMap(({ libraryId, accessLevel }) => {
-        const library = this.libraries.find((l) => l.id === libraryId);
+        const library = visible.find((l) => l.id === libraryId);
         return library ? [{ ...library, accessLevel }] : [];
       });
     });
@@ -86,13 +92,19 @@ export class FakeBookOrbit implements BookOrbitApi {
 
   searchBooks(query: string, options: SearchOptions): Promise<Book[]> {
     return this.#run('searchBooks', [query, options], () => {
-      // Like the client: ids of libraries that don't exist are left out rather than refused.
-      const q = query.trim().toLowerCase();
-      return this.books.filter(
-        (b) =>
-          options.libraryIds.includes(b.libraryId) &&
-          (b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))),
-      );
+      // Like the client: libraries the bot can't open are left out, the text is cut at
+      // MAX_QUERY_LENGTH, and one page of SEARCH_PAGE_SIZE comes back, sorted by title.
+      const visible = new Set(this.#botLibraries().map((l) => l.id));
+      const q = query.trim().slice(0, MAX_QUERY_LENGTH).toLowerCase();
+      return this.books
+        .filter(
+          (b) =>
+            options.libraryIds.includes(b.libraryId) &&
+            visible.has(b.libraryId) &&
+            (b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))),
+        )
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .slice(0, SEARCH_PAGE_SIZE);
     });
   }
 
@@ -166,6 +178,12 @@ export class FakeBookOrbit implements BookOrbitApi {
     const user = this.users.find((u) => u.id === id);
     if (!user) throw new BookOrbitNotFoundError('user', id);
     return user;
+  }
+
+  #botLibraries(): Library[] {
+    const bot = this.#user(this.botUserId);
+    if (bot.isSuperuser) return this.libraries;
+    return this.libraries.filter((l) => bot.libraryAccess.some((a) => a.libraryId === l.id));
   }
 
   #book(id: number): Book {

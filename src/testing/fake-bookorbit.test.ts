@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
+import { SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
 import { FakeBookOrbit } from './fake-bookorbit.js';
 import { SAMPLE } from './sample-data.js';
 
@@ -29,6 +30,32 @@ describe('FakeBookOrbit', () => {
     expect(byTitle.map((b) => b.id)).toEqual([SAMPLE.mobyDickId]);
     expect(byAuthor.map((b) => b.id)).toEqual([SAMPLE.frankensteinId]);
     expect(await bookOrbit.searchBooks('handbook', publicDomain)).toEqual([]);
+  });
+
+  it('sorts results by title and returns one page, like the client', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    for (let i = 0; i < SEARCH_PAGE_SIZE + 5; i++) {
+      bookOrbit.books.push({
+        id: 100 + i,
+        libraryId: SAMPLE.publicDomainLibraryId,
+        title: `Zz ${i}`,
+        authors: [],
+      });
+    }
+    const found = await bookOrbit.searchBooks('', { libraryIds: [SAMPLE.publicDomainLibraryId] });
+    expect(found).toHaveLength(SEARCH_PAGE_SIZE);
+    expect(found[0]?.title).toBe("Alice's Adventures in Wonderland");
+  });
+
+  it("leaves out libraries the bot's account can't open, for searches and library lists", async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const bot = bookOrbit.users.find((u) => u.id === SAMPLE.botId);
+    if (!bot) throw new Error('no bot in the sample data');
+    bot.libraryAccess = [{ libraryId: SAMPLE.publicDomainLibraryId, accessLevel: 'editor' }];
+    expect(await bookOrbit.searchBooks('handbook', { libraryIds: [SAMPLE.staffLibraryId] })).toEqual([]);
+    expect((await bookOrbit.listLibraries(SAMPLE.adminId)).map((l) => l.id)).toEqual([
+      SAMPLE.publicDomainLibraryId,
+    ]);
   });
 
   it('searches several libraries at once and leaves out unknown ones', async () => {
@@ -101,7 +128,8 @@ describe('FakeBookOrbit', () => {
   it('finds users by email and gives the bot account from getMe', async () => {
     const bookOrbit = new FakeBookOrbit();
     expect(await bookOrbit.findUserByEmail('member@bookorbit.test')).toMatchObject({ id: SAMPLE.memberId });
-    expect(await bookOrbit.findUserByEmail(' Member@bookorbit.test ')).toBeUndefined();
+    expect(await bookOrbit.findUserByEmail('Member@BookOrbit.test')).toMatchObject({ id: SAMPLE.memberId });
+    expect(await bookOrbit.findUserByEmail(' member@bookorbit.test ')).toBeUndefined();
     expect(await bookOrbit.findUserByEmail('nobody@bookorbit.test')).toBeUndefined();
     expect(await bookOrbit.getMe()).toEqual({
       id: SAMPLE.botId,
