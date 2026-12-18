@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BookOrbitNotFoundError } from './api.js';
 import {
   BookOrbitClient,
+  BROAD_SEARCH_PAGE_SIZE,
   LIBRARY_CACHE_MS,
   MAX_RETRY_WAIT_MS,
   MEMBER_LIBRARY_CACHE_MS,
@@ -224,10 +225,12 @@ describe('listLibraries', () => {
 });
 
 describe('searchBooks', () => {
-  it('queries the named libraries and maps the cards', async () => {
+  const empty = { body: { items: [], total: 0 } };
+
+  it('searches one library through its own endpoint, by id', async () => {
     const { client, sent } = clientFor({
       'GET /libraries': { body: LIBRARIES },
-      'POST /books/query': {
+      'POST /libraries/1/books': {
         body: { items: [card(7, 1, 'Frankenstein', ['Mary Shelley']), card(8, 1, null)], total: 2, page: 0 },
       },
     });
@@ -237,89 +240,88 @@ describe('searchBooks', () => {
     ]);
     expect(sent[1]).toMatchObject({
       method: 'POST',
-      url: '/api/v1/books/query',
+      url: '/api/v1/libraries/1/books',
       body: {
         q: 'frank',
-        filter: {
-          type: 'group',
-          join: 'AND',
-          rules: [{ type: 'rule', field: 'library', operator: 'includesAny', value: ['Public Domain'] }],
-        },
         sort: [{ field: 'title', dir: 'asc' }],
         pagination: { page: 0, size: SEARCH_PAGE_SIZE },
       },
     });
+    expect(sent[1]?.body).not.toHaveProperty('filter');
   });
 
-  it('drops books from other libraries that share a name', async () => {
-    const twins = [...LIBRARIES, { id: 3, name: 'Public Domain' }];
+  it('takes the library id from the URL when a card has none', async () => {
     const { client } = clientFor({
-      'GET /libraries': { body: twins },
-      'POST /books/query': { body: { items: [card(7, 1, 'A'), card(9, 3, 'B')], total: 2 } },
-    });
-    expect((await client.searchBooks('', { libraryIds: [1] })).map((b) => b.id)).toEqual([7]);
-  });
-
-  it('sends no search text for a blank query', async () => {
-    const { client, sent } = clientFor({
       'GET /libraries': { body: LIBRARIES },
-      'POST /books/query': { body: { items: [], total: 0 } },
+      'POST /libraries/2/books': { body: { items: [{ id: 9, title: 'X', authors: [] }], total: 1 } },
     });
-    await client.searchBooks('   ', { libraryIds: [1, 2] });
-    expect(sent[1]?.body).not.toHaveProperty('q');
+    expect(await client.searchBooks('x', { libraryIds: [2] })).toEqual([
+      { id: 9, libraryId: 2, title: 'X', authors: [] },
+    ]);
   });
 
-  it('asks nothing when no library the bot can open is given', async () => {
+  it("leaves out one library the bot can't open, after reading the list again once", async () => {
     const { client, sent } = clientFor({ 'GET /libraries': { body: LIBRARIES } });
-    expect(await client.searchBooks('x', { libraryIds: [] })).toEqual([]);
-    expect(sent).toEqual([]);
-    // An unknown id reads the library list again once, in case the library is new.
     expect(await client.searchBooks('x', { libraryIds: [42] })).toEqual([]);
-    expect(sent.map((s) => s.url)).toEqual(['/api/v1/libraries', '/api/v1/libraries']);
+    expect(sent.map((r) => r.url)).toEqual(['/api/v1/libraries', '/api/v1/libraries']);
   });
 
-  it('finds a library added since the list was cached', async () => {
+  it('finds one library added since the list was cached', async () => {
     const added = [...LIBRARIES, { id: 3, name: 'New Shelf' }];
-    const { client, sent } = clientFor({
+    const { client } = clientFor({
       'GET /libraries': [{ body: LIBRARIES }, { body: added }],
-      'POST /books/query': { body: { items: [card(9, 3, 'A')], total: 1 } },
+      'POST /libraries/1/books': empty,
+      'POST /libraries/3/books': { body: { items: [card(9, 3, 'A')], total: 1 } },
     });
     await client.searchBooks('a', { libraryIds: [1] });
     expect((await client.searchBooks('a', { libraryIds: [3] })).map((b) => b.id)).toEqual([9]);
-    expect(sent.at(-1)?.body).toMatchObject({ filter: { rules: [{ value: ['New Shelf'] }] } });
   });
 
-  it('searches again under the new name when a cached library was renamed', async () => {
-    const renamed = [{ id: 1, name: 'Classics' }, LIBRARIES[1]];
+  it('searches several libraries at once and keeps only the wanted ones, by id', async () => {
     const { client, sent } = clientFor({
-      'GET /libraries': [{ body: LIBRARIES }, { body: renamed }],
-      'POST /books/query': [
-        { body: { items: [], total: 0 } },
-        { body: { items: [card(7, 1, 'A')], total: 1 } },
-      ],
+      'POST /books/query': {
+        body: {
+          items: [card(7, 1, 'A'), card(8, 2, 'B'), card(9, 3, 'C'), { id: 10, title: 'D', authors: [] }],
+          total: 4,
+        },
+      },
     });
-    expect((await client.searchBooks('a', { libraryIds: [1] })).map((b) => b.id)).toEqual([7]);
-    const filters = sent
-      .filter((r) => r.url === '/api/v1/books/query')
-      .map((r) => (r.body as { filter: { rules: { value: string[] }[] } }).filter.rules[0]?.value);
-    expect(filters).toEqual([['Public Domain'], ['Classics']]);
+    expect((await client.searchBooks('x', { libraryIds: [1, 2] })).map((b) => b.id)).toEqual([7, 8]);
+    expect(sent).toMatchObject([
+      {
+        method: 'POST',
+        url: '/api/v1/books/query',
+        body: { q: 'x', pagination: { page: 0, size: BROAD_SEARCH_PAGE_SIZE } },
+      },
+    ]);
+    expect(sent[0]?.body).not.toHaveProperty('filter');
   });
 
-  it('does not search again when nothing was found and no name changed', async () => {
-    const { client, sent } = clientFor({
-      'GET /libraries': { body: LIBRARIES },
-      'POST /books/query': { body: { items: [], total: 0 } },
-    });
-    expect(await client.searchBooks('zzz', { libraryIds: [1] })).toEqual([]);
-    expect(sent.filter((r) => r.url === '/api/v1/books/query')).toHaveLength(1);
+  it('returns at most one page when searching several libraries', async () => {
+    const items = Array.from({ length: 80 }, (_, i) => card(i + 1, 1, `Book ${i}`));
+    const { client } = clientFor({ 'POST /books/query': { body: { items, total: 80 } } });
+    expect(await client.searchBooks('', { libraryIds: [1, 2] })).toHaveLength(SEARCH_PAGE_SIZE);
   });
 
-  it('still searches in read-only mode, because the query POST changes nothing', async () => {
+  it('sends no search text for a blank query', async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': empty });
+    await client.searchBooks('   ', { libraryIds: [1, 2] });
+    expect(sent[0]?.body).not.toHaveProperty('q');
+  });
+
+  it('asks nothing when no library is given', async () => {
+    const { client, sent } = clientFor({});
+    expect(await client.searchBooks('x', { libraryIds: [] })).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('still searches in read-only mode, because the query POSTs change nothing', async () => {
     const { client } = clientFor(
-      { 'GET /libraries': { body: LIBRARIES }, 'POST /books/query': { body: { items: [], total: 0 } } },
+      { 'GET /libraries': { body: LIBRARIES }, 'POST /libraries/1/books': empty, 'POST /books/query': empty },
       { readOnly: true, dryRun: false },
     );
     await expect(client.searchBooks('x', { libraryIds: [1] })).resolves.toEqual([]);
+    await expect(client.searchBooks('x', { libraryIds: [1, 2] })).resolves.toEqual([]);
   });
 });
 
@@ -455,7 +457,7 @@ describe('caching', () => {
     'GET /libraries': { body: LIBRARIES },
     'GET /users/2/library-access': { body: [{ libraryId: 1, accessLevel: 'viewer' }] },
     'GET /auth/me': { body: ME },
-    'POST /books/query': { body: { items: [card(7, 1, 'Frankenstein')], total: 1 } },
+    'POST /libraries/1/books': { body: { items: [card(7, 1, 'Frankenstein')], total: 1 } },
     'GET /books/7': { body: FRANKENSTEIN_DETAIL },
   };
   const count = (sent: SentRequest[], url: string): number => sent.filter((s) => s.url === url).length;
@@ -469,7 +471,7 @@ describe('caching', () => {
     await client.getMe();
     expect(count(sent, '/api/v1/auth/me')).toBe(1);
     expect(count(sent, '/api/v1/libraries')).toBe(1);
-    expect(count(sent, '/api/v1/books/query')).toBe(2);
+    expect(count(sent, '/api/v1/libraries/1/books')).toBe(2);
 
     vi.advanceTimersByTime(LIBRARY_CACHE_MS);
     await client.getMe();

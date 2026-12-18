@@ -20,7 +20,10 @@ export interface UserLibrary extends Library {
 }
 
 export interface SearchOptions {
-  /** Libraries to search in. Ids the bot's account cannot open are left out. */
+  /**
+   * Libraries to search in, by id. Ids the bot's account cannot open are left out. One id uses BookOrbit's
+   * per-library search; several search everything the bot can open and keep these.
+   */
   libraryIds: number[];
 }
 

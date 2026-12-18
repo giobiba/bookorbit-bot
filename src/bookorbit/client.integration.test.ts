@@ -65,6 +65,17 @@ describe('reading books', () => {
     for (const book of [...byTitle, ...byAuthor]) expect(libraryIds).toContain(book.libraryId);
   });
 
+  it('searchBooks across several libraries keeps only the given ones', async () => {
+    // With the seed's one library, an extra unknown id is what makes this a several-library search.
+    const found = await client.searchBooks('frankenstein', { libraryIds: [...libraryIds, MISSING_ID] });
+    expect(found.map((b) => b.title)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Frankenstein/)]),
+    );
+    for (const book of found) expect(libraryIds).toContain(book.libraryId);
+    const none = await client.searchBooks('frankenstein', { libraryIds: [MISSING_ID, MISSING_ID + 1] });
+    expect(none).toEqual([]);
+  });
+
   it('searchBooks finds nothing outside the given libraries', async () => {
     expect(await client.searchBooks('frankenstein', { libraryIds: [MISSING_ID] })).toEqual([]);
   });

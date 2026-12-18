@@ -51,6 +51,8 @@ export const MAX_RETRY_WAIT_MS = 10_000;
 const DEFAULT_RETRY_WAIT_MS = 1_000;
 /** Most books one search returns. */
 export const SEARCH_PAGE_SIZE = 50;
+/** Page asked for when searching several libraries, before keeping the wanted ones (BookOrbit's maximum). */
+export const BROAD_SEARCH_PAGE_SIZE = 200;
 /** Users per page when looking a user up by email (BookOrbit's maximum). */
 const USER_PAGE_SIZE = 100;
 /** How long the bot's own account and library list are reused. */
@@ -73,7 +75,7 @@ const librariesSchema = z.array(z.object({ id: z.number(), name: z.string() }));
 const libraryGrantsSchema = z.array(z.object({ libraryId: z.number(), accessLevel: z.enum(ACCESS_LEVELS) }));
 const bookCardSchema = z.object({
   id: z.number(),
-  libraryId: z.number(),
+  libraryId: z.number().optional(),
   title: z.string().nullable(),
   authors: z.array(z.string()),
 });
@@ -169,49 +171,37 @@ export class BookOrbitClient implements BookOrbitApi {
 
   async searchBooks(query: string, { libraryIds }: SearchOptions): Promise<Book[]> {
     if (libraryIds.length === 0) return [];
-    const wanted = new Set(libraryIds);
     const q = query.trim().slice(0, MAX_QUERY_LENGTH);
-    // BookOrbit's library filter matches names, so turn the ids into names, from the cached library list.
-    let libraries = await this.#botLibraries();
-    // A library added or renamed since the list was cached would be missed: read it again once when an id
-    // is unknown or nothing was found.
-    if (libraryIds.some((id) => !libraries.some((l) => l.id === id)))
-      libraries = await this.#freshBotLibraries();
-    let names = libraryNames(libraries, wanted);
-    if (names.length === 0) return [];
-    let books = await this.#search(q, names, wanted);
-    if (books.length === 0) {
-      const freshNames = libraryNames(await this.#freshBotLibraries(), wanted);
-      if (freshNames.join('\n') !== names.join('\n')) {
-        names = freshNames;
-        books = names.length === 0 ? [] : await this.#search(q, names, wanted);
-      }
-    }
-    return books;
+    if (libraryIds.length === 1) return this.#searchOneLibrary(q, libraryIds[0]);
+    return this.#searchSeveralLibraries(q, new Set(libraryIds));
   }
 
-  async #search(q: string, names: string[], wanted: Set<number>): Promise<Book[]> {
-    const page = await this.#send('POST', '/books/query', booksPageSchema, {
-      body: {
-        ...(q === '' ? {} : { q }),
-        filter: {
-          type: 'group',
-          join: 'AND',
-          rules: [{ type: 'rule', field: 'library', operator: 'includesAny', value: names }],
-        },
-        sort: [{ field: 'title', dir: 'asc' }],
-        pagination: { page: 0, size: SEARCH_PAGE_SIZE },
-      },
+  /** One library, by id: BookOrbit's per-library search. */
+  async #searchOneLibrary(q: string, libraryId: number): Promise<Book[]> {
+    // BookOrbit refuses a library the bot can't open with 403; leave it out instead, like several-library
+    // search does. Read the list again once in case the library is new.
+    const opens = (libraries: Library[]): boolean => libraries.some((l) => l.id === libraryId);
+    if (!opens(await this.#botLibraries()) && !opens(await this.#freshBotLibraries())) return [];
+    const page = await this.#send('POST', `/libraries/${libraryId}/books`, booksPageSchema, {
+      body: searchBody(q, SEARCH_PAGE_SIZE),
     });
-    // Checked by id, in case another library shares a name.
+    return page.items.map((card) => toBook(card, card.libraryId ?? libraryId));
+  }
+
+  /**
+   * Several libraries: BookOrbit's search across every library the bot can open, keeping the wanted ones.
+   * Its library filter only matches names, which can change, so the client filters by id itself, and
+   * asks for a bigger page so books from other libraries don't crowd out the wanted ones.
+   */
+  async #searchSeveralLibraries(q: string, wanted: Set<number>): Promise<Book[]> {
+    const page = await this.#send('POST', '/books/query', booksPageSchema, {
+      body: searchBody(q, BROAD_SEARCH_PAGE_SIZE),
+    });
     return page.items
-      .filter((card) => wanted.has(card.libraryId))
-      .map((card) => ({
-        id: card.id,
-        libraryId: card.libraryId,
-        title: card.title ?? '',
-        authors: card.authors,
-      }));
+      .flatMap((card) =>
+        card.libraryId !== undefined && wanted.has(card.libraryId) ? [toBook(card, card.libraryId)] : [],
+      )
+      .slice(0, SEARCH_PAGE_SIZE);
   }
 
   async getBook(bookId: number): Promise<Book> {
@@ -318,8 +308,17 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 }
 
-function libraryNames(libraries: Library[], ids: Set<number>): string[] {
-  return libraries.filter((l) => ids.has(l.id)).map((l) => l.name);
+/** A BookOrbit book query: title order, first page, with `q` only when there is text. */
+function searchBody(q: string, size: number): unknown {
+  return {
+    ...(q === '' ? {} : { q }),
+    sort: [{ field: 'title', dir: 'asc' }],
+    pagination: { page: 0, size },
+  };
+}
+
+function toBook(card: z.infer<typeof bookCardSchema>, libraryId: number): Book {
+  return { id: card.id, libraryId, title: card.title ?? '', authors: card.authors };
 }
 
 function toUser(user: z.infer<typeof userSchema>): User {
