@@ -123,7 +123,8 @@ describe('changing books', () => {
     const deadline = Date.now() + 20_000;
     for (;;) {
       const book = await client.getBook(bookId);
-      if (book.title === title) return book;
+      // Title and author arrive separately; wait for both.
+      if (book.title === title && book.authors.length > 0) return book;
       if (Date.now() > deadline) throw new Error(`BookOrbit did not read the metadata of book ${bookId}`);
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
