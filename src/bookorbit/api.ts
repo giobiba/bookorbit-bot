@@ -66,7 +66,7 @@ export interface User {
 }
 
 export interface BookOrbitApi {
-  /** The account the bot's API key belongs to. */
+  /** The account the bot's API key belongs to. Its `permissions` are the ones the key was created with. */
   getMe(): Promise<User>;
   findUserByEmail(email: string): Promise<User | undefined>;
   /**
