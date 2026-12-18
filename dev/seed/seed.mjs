@@ -171,12 +171,19 @@ async function ensureUser(token, account, name, permissionNames, libraryIds) {
     if (!existing) throw new Error(`user "${account.username}" exists but was not found by search`);
     await api('PUT', `/users/${existing.id}/permissions`, { token, body: { permissionNames } });
     log(`user "${account.username}" already exists, permissions updated`);
-    return;
+    return existing.id;
   }
   // New users get an invite link instead of a password. Use it to set the known dev password.
   const resetToken = new URL(created.data.resetUrl).searchParams.get('token');
   await api('POST', '/auth/reset-password', { body: { token: resetToken, newPassword: account.password } });
   log(`created user "${account.username}"`);
+  return created.data.id;
+}
+
+// New users get viewer access to their libraries. The bot edits and deletes books, which needs editor.
+async function ensureLibraryAccess(token, libraryId, userId, accessLevel) {
+  await api('PATCH', `/libraries/${libraryId}/access/${userId}`, { token, body: { accessLevel } });
+  log(`user #${userId} has ${accessLevel} access to library #${libraryId}`);
 }
 
 async function ensureMailpit(token) {
@@ -276,7 +283,8 @@ async function main() {
   const library = await ensureLibrary(adminToken);
 
   await ensureUser(adminToken, member, 'Dev Member', ['library_download', 'book_request_access', 'email_send', 'notification_access'], [library.id]);
-  await ensureUser(adminToken, bot, 'Discord Dev Bot', BOT_PERMISSIONS, [library.id]);
+  const botId = await ensureUser(adminToken, bot, 'Discord Dev Bot', BOT_PERMISSIONS, [library.id]);
+  await ensureLibraryAccess(adminToken, library.id, botId, 'editor');
   await ensureMailpit(adminToken);
   // Dev-only keys for a throwaway server, saved to the gitignored dev/.state folder.
   await createBotKeys();

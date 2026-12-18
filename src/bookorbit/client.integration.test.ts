@@ -84,11 +84,14 @@ describe('changing books', () => {
   const created: number[] = [];
 
   afterEach(async () => {
+    // Try every delete before failing, so one refusal doesn't leave the other books behind.
+    const failures: unknown[] = [];
     for (const id of created.splice(0)) {
       await client.deleteBook(id).catch((err: unknown) => {
-        if (!(err instanceof BookOrbitNotFoundError)) throw err;
+        if (!(err instanceof BookOrbitNotFoundError)) failures.push(err);
       });
     }
+    if (failures.length > 0) throw new AggregateError(failures, 'Could not delete the books this test made');
   });
 
   /** Uploads a tiny FictionBook with a tagged title and waits until BookOrbit has read its metadata. */
