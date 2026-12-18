@@ -53,6 +53,8 @@ const DEFAULT_RETRY_WAIT_MS = 1_000;
 export const SEARCH_PAGE_SIZE = 50;
 /** Page asked for when searching several libraries, before keeping the wanted ones (BookOrbit's maximum). */
 export const BROAD_SEARCH_PAGE_SIZE = 200;
+/** Most pages one several-library search reads (1,000 books), so a rare match can't keep it going. */
+export const MAX_BROAD_SEARCH_PAGES = 5;
 /** Users per page when looking a user up by email (BookOrbit's maximum). */
 const USER_PAGE_SIZE = 100;
 /** How long the bot's own account and library list are reused. */
@@ -190,18 +192,24 @@ export class BookOrbitClient implements BookOrbitApi {
 
   /**
    * Several libraries: BookOrbit's search across every library the bot can open, keeping the wanted ones.
-   * Its library filter only matches names, which can change, so the client filters by id itself, and
-   * asks for a bigger page so books from other libraries don't crowd out the wanted ones.
+   * Its library filter only matches names, which can change, so the client filters by id itself, reading
+   * further pages until it has a full page of matches, the results run out, or MAX_BROAD_SEARCH_PAGES.
    */
   async #searchSeveralLibraries(q: string, wanted: Set<number>): Promise<Book[]> {
-    const page = await this.#send('POST', '/books/query', booksPageSchema, {
-      body: searchBody(q, BROAD_SEARCH_PAGE_SIZE),
-    });
-    return page.items
-      .flatMap((card) =>
-        card.libraryId !== undefined && wanted.has(card.libraryId) ? [toBook(card, card.libraryId)] : [],
-      )
-      .slice(0, SEARCH_PAGE_SIZE);
+    const books: Book[] = [];
+    for (let page = 0; page < MAX_BROAD_SEARCH_PAGES; page++) {
+      const result = await this.#send('POST', '/books/query', booksPageSchema, {
+        body: searchBody(q, BROAD_SEARCH_PAGE_SIZE, page),
+      });
+      for (const card of result.items) {
+        if (card.libraryId !== undefined && wanted.has(card.libraryId))
+          books.push(toBook(card, card.libraryId));
+      }
+      const done =
+        result.items.length < BROAD_SEARCH_PAGE_SIZE || (page + 1) * BROAD_SEARCH_PAGE_SIZE >= result.total;
+      if (books.length >= SEARCH_PAGE_SIZE || done) break;
+    }
+    return books.slice(0, SEARCH_PAGE_SIZE);
   }
 
   async getBook(bookId: number): Promise<Book> {
@@ -309,11 +317,11 @@ export class BookOrbitClient implements BookOrbitApi {
 }
 
 /** A BookOrbit book query: title order, first page, with `q` only when there is text. */
-function searchBody(q: string, size: number): unknown {
+function searchBody(q: string, size: number, page = 0): unknown {
   return {
     ...(q === '' ? {} : { q }),
     sort: [{ field: 'title', dir: 'asc' }],
-    pagination: { page: 0, size },
+    pagination: { page, size },
   };
 }
 

@@ -7,6 +7,7 @@ import {
   BookOrbitClient,
   BROAD_SEARCH_PAGE_SIZE,
   LIBRARY_CACHE_MS,
+  MAX_BROAD_SEARCH_PAGES,
   MAX_RETRY_WAIT_MS,
   MEMBER_LIBRARY_CACHE_MS,
   retryAfterMs,
@@ -295,6 +296,28 @@ describe('searchBooks', () => {
       },
     ]);
     expect(sent[0]?.body).not.toHaveProperty('filter');
+  });
+
+  it('reads further pages until it has a full page of matches', async () => {
+    const others = Array.from({ length: BROAD_SEARCH_PAGE_SIZE }, (_, i) => card(1000 + i, 3, `Other ${i}`));
+    const mine = Array.from({ length: SEARCH_PAGE_SIZE + 10 }, (_, i) => card(i + 1, 1, `Mine ${i}`));
+    const { client, sent } = clientFor({
+      'POST /books/query': [{ body: { items: others, total: 999 } }, { body: { items: mine, total: 999 } }],
+    });
+    const found = await client.searchBooks('', { libraryIds: [1, 2] });
+    expect(found).toHaveLength(SEARCH_PAGE_SIZE);
+    expect(sent.map((r) => (r.body as { pagination: { page: number } }).pagination.page)).toEqual([0, 1]);
+  });
+
+  it('stops when the results run out, or after MAX_BROAD_SEARCH_PAGES', async () => {
+    const others = Array.from({ length: BROAD_SEARCH_PAGE_SIZE }, (_, i) => card(1000 + i, 3, `Other ${i}`));
+    const short = clientFor({ 'POST /books/query': { body: { items: [card(1, 1, 'A')], total: 1 } } });
+    expect(await short.client.searchBooks('', { libraryIds: [1, 2] })).toHaveLength(1);
+    expect(short.sent).toHaveLength(1);
+
+    const endless = clientFor({ 'POST /books/query': { body: { items: others, total: 1_000_000 } } });
+    expect(await endless.client.searchBooks('', { libraryIds: [1, 2] })).toEqual([]);
+    expect(endless.sent).toHaveLength(MAX_BROAD_SEARCH_PAGES);
   });
 
   it('returns at most one page when searching several libraries', async () => {
