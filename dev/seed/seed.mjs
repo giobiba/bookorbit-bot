@@ -4,7 +4,7 @@
 //
 // Safe to run more than once: anything that already exists is reused.
 
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { chown, copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const env = (name, fallback) => {
@@ -104,6 +104,21 @@ async function downloadEbooks() {
     if (!(await exists(target))) await copyFile(cached, target);
   }
   log(`books folder has ${(await readdir('/books')).filter((f) => f.endsWith('.epub')).length} epub files`);
+  // This container runs as root, so everything it writes is root's. BookOrbit runs as UID:GID 1000:1000
+  // (PUID/PGID default) and needs to write in /books to store uploads.
+  await chownTree('/books', BOOKORBIT_UID, BOOKORBIT_GID);
+}
+
+const BOOKORBIT_UID = 1000;
+const BOOKORBIT_GID = 1000;
+
+async function chownTree(path, uid, gid) {
+  await chown(path, uid, gid);
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) await chownTree(child, uid, gid);
+    else await chown(child, uid, gid);
+  }
 }
 
 async function download(url, attempts = 3) {
