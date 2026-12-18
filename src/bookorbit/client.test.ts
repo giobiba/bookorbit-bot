@@ -3,7 +3,14 @@ import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BookOrbitNotFoundError } from './api.js';
-import { BookOrbitClient, MAX_RETRY_WAIT_MS, retryAfterMs, SEARCH_PAGE_SIZE } from './client.js';
+import {
+  BookOrbitClient,
+  LIBRARY_CACHE_MS,
+  MAX_RETRY_WAIT_MS,
+  MEMBER_LIBRARY_CACHE_MS,
+  retryAfterMs,
+  SEARCH_PAGE_SIZE,
+} from './client.js';
 import { BookOrbitHttpError, BookOrbitResponseError } from './errors.js';
 import type { FetchLike, SafetyOptions } from './safety.js';
 import { createSafeFetch, ReadOnlyModeError } from './safety.js';
@@ -380,6 +387,82 @@ describe('errors', () => {
     });
     await expect(client.getMe()).rejects.toThrow('fetch failed');
     await expect(client.getBook(1)).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+});
+
+describe('caching', () => {
+  const member = {
+    'GET /users/2': { body: { ...ME, id: 2 } },
+    'GET /libraries': { body: LIBRARIES },
+    'GET /users/2/library-access': { body: [{ libraryId: 1, accessLevel: 'viewer' }] },
+    'GET /auth/me': { body: ME },
+    'POST /books/query': { body: { items: [], total: 0 } },
+    'GET /books/7': { body: FRANKENSTEIN_DETAIL },
+  };
+  const count = (sent: SentRequest[], url: string): number => sent.filter((s) => s.url === url).length;
+
+  it("reuses the bot's account and library list for LIBRARY_CACHE_MS", async () => {
+    vi.useFakeTimers();
+    const { client, sent } = clientFor(member);
+    await client.getMe();
+    await client.searchBooks('a', { libraryIds: [1] });
+    await client.searchBooks('b', { libraryIds: [1] });
+    await client.getMe();
+    expect(count(sent, '/api/v1/auth/me')).toBe(1);
+    expect(count(sent, '/api/v1/libraries')).toBe(1);
+    expect(count(sent, '/api/v1/books/query')).toBe(2);
+
+    vi.advanceTimersByTime(LIBRARY_CACHE_MS);
+    await client.getMe();
+    await client.searchBooks('c', { libraryIds: [1] });
+    expect(count(sent, '/api/v1/auth/me')).toBe(2);
+    expect(count(sent, '/api/v1/libraries')).toBe(2);
+  });
+
+  it("reuses a member's libraries for MEMBER_LIBRARY_CACHE_MS", async () => {
+    vi.useFakeTimers();
+    const { client, sent } = clientFor(member);
+    await client.listLibraries(2);
+    await client.listLibraries(2);
+    expect(count(sent, '/api/v1/users/2/library-access')).toBe(1);
+    vi.advanceTimersByTime(MEMBER_LIBRARY_CACHE_MS);
+    await client.listLibraries(2);
+    expect(count(sent, '/api/v1/users/2/library-access')).toBe(2);
+  });
+
+  it('never caches books', async () => {
+    const { client, sent } = clientFor(member);
+    await client.getBook(7);
+    await client.getBook(7);
+    expect(count(sent, '/api/v1/books/7')).toBe(2);
+  });
+
+  it('does not cache failures', async () => {
+    const { client, sent } = clientFor({ 'GET /auth/me': [{ status: 500 }, { body: ME }] });
+    await expect(client.getMe()).rejects.toMatchObject({ status: 500 });
+    await expect(client.getMe()).resolves.toMatchObject({ id: 3 });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('hands out copies, so changing a result never changes the cache', async () => {
+    const { client } = clientFor(member);
+    (await client.getMe()).permissions.push('changed');
+    const libraries = await client.listLibraries(2);
+    libraries.pop();
+    expect(await client.listLibraries(2)).toHaveLength(1);
+    expect((await client.getMe()).permissions).not.toContain('changed');
+  });
+
+  it('clearCache forgets everything', async () => {
+    const { client, sent } = clientFor(member);
+    await client.listLibraries(2);
+    await client.getMe();
+    client.clearCache();
+    await client.listLibraries(2);
+    await client.getMe();
+    expect(count(sent, '/api/v1/libraries')).toBe(2);
+    expect(count(sent, '/api/v1/auth/me')).toBe(2);
+    expect(count(sent, '/api/v1/users/2/library-access')).toBe(2);
   });
 });
 

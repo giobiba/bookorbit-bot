@@ -9,6 +9,10 @@
 //   - Any other non-2xx: BookOrbitHttpError (./errors.ts), with BookOrbit's errorCode when it sends one.
 //   - A 2xx with an unexpected body: BookOrbitResponseError, so a changed API fails loudly.
 //   - No answer within REQUEST_TIMEOUT_MS: fetch's TimeoutError.
+//
+// Caching: the bot's library list and getMe for LIBRARY_CACHE_MS, and each member's libraries for
+// MEMBER_LIBRARY_CACHE_MS, short so that access taken away in BookOrbit applies within a minute. Books,
+// searches and user lookups are never cached: the bot edits and deletes books itself.
 import { z } from 'zod';
 
 import { logger } from '../shared/logger.js';
@@ -27,6 +31,7 @@ import type {
 import { ACCESS_LEVELS, BookOrbitNotFoundError } from './api.js';
 import { BookOrbitHttpError, BookOrbitResponseError } from './errors.js';
 import type { SafeFetch } from './safety.js';
+import { TtlCache } from './ttl-cache.js';
 
 export interface BookOrbitClientOptions {
   /** Server root, such as http://localhost:3100. */
@@ -48,6 +53,10 @@ const DEFAULT_RETRY_WAIT_MS = 1_000;
 export const SEARCH_PAGE_SIZE = 50;
 /** Users per page when looking a user up by email (BookOrbit's maximum). */
 const USER_PAGE_SIZE = 100;
+/** How long the bot's own account and library list are reused. */
+export const LIBRARY_CACHE_MS = 5 * 60_000;
+/** How long one member's libraries and access levels are reused. */
+export const MEMBER_LIBRARY_CACHE_MS = 60_000;
 /** BookOrbit refuses longer quick-search text. */
 const MAX_QUERY_LENGTH = 200;
 
@@ -95,13 +104,17 @@ interface Answer {
 export class BookOrbitClient implements BookOrbitApi {
   // Private, so logging or inspecting the client never prints the API key.
   readonly #options: BookOrbitClientOptions;
+  readonly #me = new TtlCache<'me', User>(LIBRARY_CACHE_MS);
+  readonly #botLibraryCache = new TtlCache<'libraries', Library[]>(LIBRARY_CACHE_MS);
+  readonly #memberLibraries = new TtlCache<number, UserLibrary[]>(MEMBER_LIBRARY_CACHE_MS);
 
   constructor(options: BookOrbitClientOptions) {
     this.#options = options;
   }
 
   async getMe(): Promise<User> {
-    return toUser(await this.#get('/auth/me', userSchema));
+    const me = await this.#me.get('me', async () => toUser(await this.#get('/auth/me', userSchema)));
+    return structuredClone(me);
   }
 
   async findUserByEmail(email: string): Promise<User | undefined> {
@@ -118,6 +131,18 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async listLibraries(userId: number): Promise<UserLibrary[]> {
+    const libraries = await this.#memberLibraries.get(userId, () => this.#loadLibraries(userId));
+    return structuredClone(libraries);
+  }
+
+  /** Forgets everything cached, such as after an admin changed libraries or access in BookOrbit. */
+  clearCache(): void {
+    this.#me.clear();
+    this.#botLibraryCache.clear();
+    this.#memberLibraries.clear();
+  }
+
+  async #loadLibraries(userId: number): Promise<UserLibrary[]> {
     const notFound = { kind: 'user', id: userId } as const;
     const user = await this.#get(`/users/${userId}`, userSchema, { notFound });
     const visible = await this.#botLibraries();
@@ -211,9 +236,9 @@ export class BookOrbitClient implements BookOrbitApi {
     return notImplementedAsync('BookOrbitClient.cancelBookRequest (#69)');
   }
 
-  /** Libraries the bot's own account can open. */
+  /** Libraries the bot's own account can open. Callers must not change the result: it is cached. */
   #botLibraries(): Promise<Library[]> {
-    return this.#get('/libraries', librariesSchema);
+    return this.#botLibraryCache.get('libraries', () => this.#get('/libraries', librariesSchema));
   }
 
   #get<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T> {
