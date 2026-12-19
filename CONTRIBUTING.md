@@ -123,7 +123,7 @@ Every piece of work starts from an issue, opened with one of the forms (blank is
 | Chore   | `chore`   | setup, tooling, CI, docs, tests, refactors, everything else | `chore`, `ci`, `build`, `docs`, `test`, `refactor`, `perf` |
 
 Every issue has exactly one of those three labels; `revert` can follow any of them. Feature and chore issues share one
-layout: **Goal**, **Tasks** (a `- [ ]` list), **Out of scope** and **Decisions** (product decisions live in #1),
+layout: **What to build** (the behaviour, from the user's side), **Acceptance criteria** (a `- [ ]` list), **Out of scope** and **Decisions** (product decisions live in #1 and `docs/adr/`),
 plus **Mockup** for features. Bugs have **What happened**, **Expected**, **Steps to reproduce** and **Logs**.
 
 After opening an issue, set in the sidebar:
@@ -132,6 +132,11 @@ After opening an issue, set in the sidebar:
   issue joins a phase only when asked for.
 - **Relationships → Blocked by:** the issues that must land first. This is the roadmap's dependency arrow, and it
   is informational: nothing stops a merge.
+
+**Triage labels** say who can pick an issue up: new issues get `needs-triage`; `needs-info` waits on the reporter;
+`ready-for-agent` is fully specified and can be built without questions; `ready-for-human` needs a decision or a
+person; `wontfix` is closed without work. An issue has one of them at a time. Domain words follow `GLOSSARY.md`, and
+hard-to-reverse decisions are recorded in `docs/adr/` (numbered `0001-slug.md`).
 
 `decision` and `roadmap` mark the Decisions log (#1) and the Roadmap issue (#41), and `release` marks the issue
 that completes a release.

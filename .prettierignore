@@ -2,7 +2,7 @@ dist/
 coverage/
 node_modules/
 package-lock.json
-mockups/
+docs/mockups/source/
 docs/
 dev/
 scripts/roadmap.mjs
