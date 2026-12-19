@@ -54,6 +54,8 @@ it('with both switches off, writes are sent', async () => {
 
 it('only the known filter POSTs count as reads', () => {
   expect(isChangingRequest('POST', `${BASE}/libraries/3/books/facets`)).toBe(false);
+  expect(isChangingRequest('POST', `${BASE}/books/query`)).toBe(false);
+  expect(isChangingRequest('POST', `${BASE}/books/query/extra`)).toBe(true);
   expect(isChangingRequest('POST', `${BASE}/libraries`)).toBe(true);
   expect(isChangingRequest('get', `${BASE}/anything`)).toBe(false);
 });
