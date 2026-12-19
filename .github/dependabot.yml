@@ -1,5 +1,7 @@
 # Dependabot version updates. Security updates are turned on separately in the repo settings.
-# Commit messages follow Conventional Commits with the `deps` scope, e.g. "build(deps): bump pino".
+# Commit messages follow Conventional Commits with the `deps` scope, e.g. "build(deps): bump pino". The scope is
+# part of the prefix rather than `include: scope`, which would give dev dependencies `deps-dev`, a scope that
+# commitlint rejects. Dependabot adds the colon itself after a prefix that ends in ")".
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,11 +9,17 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      prefix: build
-      include: scope
+      prefix: build(deps)
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Tracks the Node version in .nvmrc: bump it by hand when the bot moves to a new Node major.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # Bump by hand once typescript-eslint supports the new major.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
@@ -19,5 +27,4 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      prefix: ci
-      include: scope
+      prefix: ci(deps)
