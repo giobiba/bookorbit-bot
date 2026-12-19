@@ -22,6 +22,26 @@ describe('checkPullRequest', () => {
     }
   });
 
+  it('lets Dependabot titles run past the length limit', async () => {
+    const title = 'build(deps): bump the minor-and-patch group across 1 directory with 5 updates';
+    expect(title.length).toBeGreaterThan(72);
+    const branch = 'dependabot/npm_and_yarn/minor-and-patch-80d95914b1';
+    expect(await checkPullRequest({ title, branch, number: 73 })).toEqual([]);
+    expect((await checkPullRequest({ ...GOOD, title, number: 73 })).join('\n')).toMatch(
+      /header must not be longer/,
+    );
+  });
+
+  it('still checks the rest of a Dependabot title', async () => {
+    const branch = 'dependabot/npm_and_yarn/typescript-7.0.2';
+    const problems = await checkPullRequest({
+      title: 'build(deps-dev): bump typescript',
+      branch,
+      number: 68,
+    });
+    expect(problems.join('\n')).toMatch(/scope must be one of/);
+  });
+
   for (const [title, why] of [
     ['Add CI', /type may not be empty/],
     ['feat: Add the panel', /subject must not be/],

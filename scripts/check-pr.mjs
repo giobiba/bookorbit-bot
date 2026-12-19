@@ -19,11 +19,16 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export async function checkPullRequest({ title, branch, number }) {
   const problems = [];
 
+  const dependabot = branch.startsWith('dependabot/');
   const config = await load({}, { cwd: ROOT });
   const rules = { ...config.rules };
   const headerMax = rules['header-max-length'];
   const suffix = ` (#${number})`;
-  if (headerMax !== undefined && typeof headerMax[2] === 'number') {
+  if (dependabot) {
+    // Dependabot writes its own titles, and a group's ("... across 1 directory with 5 updates") can't be kept
+    // under the limit. The other rules still apply.
+    delete rules['header-max-length'];
+  } else if (headerMax !== undefined && typeof headerMax[2] === 'number') {
     rules['header-max-length'] = [headerMax[0], headerMax[1], headerMax[2] - suffix.length];
   }
   const options = config.parserPreset ? { parserOpts: config.parserPreset.parserOpts } : {};
@@ -34,7 +39,7 @@ export async function checkPullRequest({ title, branch, number }) {
   }
 
   // Dependabot names its own branches; CONTRIBUTING.md allows them.
-  if (!branch.startsWith('dependabot/')) {
+  if (!dependabot) {
     const problem = checkBranchName(branch);
     if (problem !== undefined) problems.push(`Branch: ${problem}`);
   }
