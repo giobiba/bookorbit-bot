@@ -82,6 +82,16 @@ Some features depend on optional settings, and the bot logs which ones are off a
   reverse proxy can fail on home routers (no NAT hairpinning) or be blocked by an auth layer in front of it.
 - **Without SMTP**, members cannot link their account by email; a BookOrbit admin links them by hand.
 
+**Setting up the Discord application.** Create it once at https://discord.com/developers/applications (turn off
+Public Bot, no privileged intents), copy its Application ID into `DISCORD_CLIENT_ID` and its bot token into
+`DISCORD_BOT_TOKEN`. At startup the bot registers `/library` on every server and logs an invite link; open it as a server admin to
+add the bot. New global commands can take a while to show up. The dev bot is set up the same way, see
+[dev/DISCORD_DEV_BOT.md](dev/DISCORD_DEV_BOT.md).
+
+`DISCORD_GUILD_ID` registers the commands on one server only, which shows up at once. Use it for development and
+leave it unset in production. When it is unset, the bot also removes any per-server copies of its commands left
+by an earlier run.
+
 **Setting up the bot's BookOrbit account.** Do this once on your BookOrbit, as an admin, before starting the
 bot:
 

@@ -6,18 +6,25 @@
 import type { Interaction } from 'discord.js';
 import { MessageFlags } from 'discord.js';
 
+import { commands } from '../commands/index.js';
 import type { LogContext } from '../shared/log-context.js';
 import { withLogContext } from '../shared/log-context.js';
 import { logger } from '../shared/logger.js';
 import { notImplementedAsync } from '../shared/not-implemented.js';
-import { classifyError, newErrorRef, userErrorText } from '../shared/user-errors.js';
+import { classifyError, newErrorRef, userErrorText, UserFacingError } from '../shared/user-errors.js';
 
 export function handleInteraction(interaction: Interaction): Promise<void> {
   return runInteraction(interaction, routeInteraction);
 }
 
-function routeInteraction(_interaction: Interaction): Promise<void> {
-  return notImplementedAsync('routeInteraction (#2, #18)');
+function routeInteraction(interaction: Interaction): Promise<void> {
+  if (interaction.isChatInputCommand()) {
+    const command = commands.find((c) => c.name === interaction.commandName);
+    // A command Discord still lists but the bot dropped (global commands update slowly).
+    if (command === undefined) return Promise.reject(new UserFacingError('EXPIRED'));
+    return command.execute(interaction);
+  }
+  return notImplementedAsync('routeInteraction for buttons, selects and forms (#2, #18)');
 }
 
 /** What was used, for the logs: "/library", or a customId's area and action such as "panel:browse". */
