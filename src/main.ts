@@ -2,7 +2,7 @@
 // and routes interactions.
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 
-import { registerCommands } from './commands/index.js';
+import { clearGuildCommands, registerCommands } from './commands/index.js';
 import { inviteUrl } from './commands/invite-url.js';
 import { disabledFeatures, loadConfig } from './config/config.js';
 import { handleInteraction } from './interactions/router.js';
@@ -33,7 +33,15 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   });
   client.once(Events.ClientReady, (ready) => {
     logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'discord ready');
+    if (guildId !== undefined) return;
+    // Global registration: drop copies left on single servers by an earlier one-server run.
+    clearGuildCommands({ token, clientId, guildIds: [...ready.guilds.cache.keys()] }).catch(
+      (err: unknown) => {
+        logger.warn({ err }, 'could not clear old per-server commands');
+      },
+    );
   });
-  await client.login(token);
+  // Before login, so the link is in the log even when login fails.
   logger.info({ inviteUrl: inviteUrl(clientId) }, 'add the bot to a server with this link');
+  await client.login(token);
 }

@@ -25,3 +25,22 @@ export async function registerCommands(options: RegisterCommandsOptions): Promis
       : Routes.applicationGuildCommands(clientId, guildId);
   await rest.put(route, { body: commands.map((command) => command.definition()) });
 }
+
+export interface ClearGuildCommandsOptions {
+  token: string;
+  clientId: string;
+  guildIds: readonly string[];
+  rest?: Pick<REST, 'put'>;
+}
+
+/**
+ * Removes the commands registered on single servers. Going from one-server to global registration leaves
+ * the old copies behind, so those servers would list `/library` twice.
+ */
+export async function clearGuildCommands(options: ClearGuildCommandsOptions): Promise<void> {
+  const { token, clientId, guildIds } = options;
+  const rest = options.rest ?? new REST().setToken(token);
+  for (const guildId of guildIds) {
+    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: [] });
+  }
+}
