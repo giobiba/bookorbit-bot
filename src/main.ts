@@ -1,9 +1,14 @@
-// Starts the bot: loads config, opens storage, logs the Discord client in and routes interactions.
+// Starts the bot: loads config, opens storage (#19), registers the slash commands, logs the Discord client in
+// and routes interactions.
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+
+import { registerCommands } from './commands/index.js';
+import { inviteUrl } from './commands/invite-url.js';
 import { disabledFeatures, loadConfig } from './config/config.js';
-import { installCrashHandlers } from './shared/crash-handlers.js';
+import { handleInteraction } from './interactions/router.js';
+import { installCrashHandlers, watchDiscordClient } from './shared/crash-handlers.js';
 import { formatDuration } from './shared/duration.js';
 import { configureLogger, logger } from './shared/logger.js';
-import { notImplementedAsync } from './shared/not-implemented.js';
 
 /** Rejects with a ConfigError, before anything starts, when the environment is invalid. */
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -15,6 +20,20 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   logger.info({ readOnly, dryRun, undoWindow: formatDuration(config.undoWindowMs) }, 'config loaded');
   for (const note of disabledFeatures(config)) logger.warn(note);
 
-  // Storage: #19. Command registration and Discord login, then watchDiscordClient(client, logger): #17.
-  await notImplementedAsync('main (#17, #19)');
+  // Storage: #19.
+
+  const { token, clientId, guildId } = config.discord;
+  await registerCommands({ token, clientId, ...(guildId !== undefined && { guildId }) });
+  logger.info({ scope: guildId === undefined ? 'global' : 'one server' }, 'slash commands registered');
+
+  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  watchDiscordClient(client, logger);
+  client.on(Events.InteractionCreate, (interaction) => {
+    void handleInteraction(interaction);
+  });
+  client.once(Events.ClientReady, (ready) => {
+    logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'discord ready');
+  });
+  await client.login(token);
+  logger.info({ inviteUrl: inviteUrl(clientId) }, 'add the bot to a server with this link');
 }
