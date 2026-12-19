@@ -3,11 +3,11 @@
 import {
   type ChatInputCommandInteraction,
   InteractionContextType,
+  MessageFlags,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { notImplementedAsync } from '../shared/not-implemented.js';
 import type { SlashCommand } from './types.js';
 
 export const libraryCommand: SlashCommand = {
@@ -19,7 +19,12 @@ export const libraryCommand: SlashCommand = {
       .setContexts(InteractionContextType.Guild)
       .toJSON();
   },
-  execute(_interaction: ChatInputCommandInteraction): Promise<void> {
-    return notImplementedAsync('libraryCommand.execute (#2)');
+  // Stand-in until the real panel (#2): shows that the bot receives /library and answers privately.
+  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
+    await interaction.reply({
+      content:
+        '**BookOrbit library** (placeholder)\nThe bot got your `/library` command. Search, Browse, Recently added, Request a book and My requests are coming soon.',
+      flags: MessageFlags.Ephemeral,
+    });
   },
 };
