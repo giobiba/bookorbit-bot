@@ -213,7 +213,8 @@ Issue numbers go in the PR body, not in commits.
 - A PR merges only when the required checks `verify` and `conventions` pass on a branch that is up to date
   with `main`. When it falls behind, press **Update branch** on the PR. "Enable auto-merge" merges it
   once the checks pass.
-- Dependabot branches (`dependabot/...`) are the one exception to the branch naming rule.
+- Dependabot branches (`dependabot/...`) are the one exception to the branch naming rule, and their PR titles skip
+  the header length limit, since Dependabot writes its own (grouped updates run long).
 
 ### Continuous integration
 
