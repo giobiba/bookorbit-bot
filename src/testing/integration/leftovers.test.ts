@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import type { Book } from '../../bookorbit/api.js';
+import type { Book, SearchOptions } from '../../bookorbit/api.js';
 import { FakeBookOrbit } from '../fake-bookorbit.js';
 import { SAMPLE } from '../sample-data.js';
 import { MAX_SWEEP_ROUNDS, sweepLeftovers, taggedTitle } from './leftovers.js';
@@ -25,8 +25,8 @@ class PagedFakeBookOrbit extends FakeBookOrbit {
     super();
   }
 
-  override async searchBooks(libraryId: number, query: string): Promise<Book[]> {
-    return (await super.searchBooks(libraryId, query)).slice(0, this.pageSize);
+  override async searchBooks(query: string, options: SearchOptions): Promise<Book[]> {
+    return (await super.searchBooks(query, options)).slice(0, this.pageSize);
   }
 }
 
