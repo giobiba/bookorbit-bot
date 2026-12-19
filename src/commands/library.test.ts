@@ -1,3 +1,4 @@
+import { InteractionContextType } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import { libraryCommand } from './library.js';
@@ -12,6 +13,6 @@ describe('libraryCommand.definition', () => {
   });
 
   it('works only inside a server, never in direct messages', () => {
-    expect(definition.contexts).toEqual([0]);
+    expect(definition.contexts).toEqual([InteractionContextType.Guild]);
   });
 });

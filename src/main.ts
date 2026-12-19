@@ -1,4 +1,4 @@
-// Starts the bot: loads config, opens storage (#19), registers the slash commands, logs the Discord client in
+// Starts the bot: loads config, registers the slash commands, logs the Discord client in
 // and routes interactions.
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 
@@ -20,7 +20,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   logger.info({ readOnly, dryRun, undoWindow: formatDuration(config.undoWindowMs) }, 'config loaded');
   for (const note of disabledFeatures(config)) logger.warn(note);
 
-  // Storage: #19.
+  // Storage (#19) opens here, before the Discord client starts.
 
   const { token, clientId, guildId } = config.discord;
   await registerCommands({ token, clientId, ...(guildId !== undefined && { guildId }) });

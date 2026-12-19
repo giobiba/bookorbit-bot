@@ -82,7 +82,7 @@ Some features depend on optional settings, and the bot logs which ones are off a
 
 **Setting up the Discord application.** Create it once at https://discord.com/developers/applications (turn off
 Public Bot, no privileged intents), copy its Application ID into `DISCORD_CLIENT_ID` and its bot token into
-`DISCORD_BOT_TOKEN`. At startup the bot registers `/library` (on every server, or on `DISCORD_GUILD_ID` only) and logs
+`DISCORD_BOT_TOKEN`. At startup the bot registers `/library` (on every server; `DISCORD_GUILD_ID` limits it to one server, for development only, so leave it unset in production; new global commands can take a while to show up) and logs
 an invite link; open it as a server admin to add the bot. The dev bot is set up the same way, see
 [dev/DISCORD_DEV_BOT.md](dev/DISCORD_DEV_BOT.md).
 
