@@ -1,6 +1,6 @@
 name: Feature
 description: Something members or admins can do with the bot.
-labels: [feature]
+labels: [feature, needs-triage]
 body:
   - type: markdown
     attributes:
@@ -8,17 +8,17 @@ body:
         After opening: set the phase milestone if it belongs on the roadmap (no milestone means unplanned), and
         add "blocked by" issues in the sidebar. The repo is public: no real names, emails, hosts or secrets.
   - type: textarea
-    id: goal
+    id: what-to-build
     attributes:
-      label: Goal
+      label: What to build
       description: What the member or admin can do afterwards, and why. One to three sentences.
     validations:
       required: true
   - type: textarea
-    id: tasks
+    id: acceptance-criteria
     attributes:
-      label: Tasks
-      description: The work, as a checklist.
+      label: Acceptance criteria
+      description: What must be true when this is done, as a checklist.
       value: |
         - [ ]
     validations:

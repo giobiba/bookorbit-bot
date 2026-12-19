@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/giobiba/bookorbit-bot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/giobiba/bookorbit-bot/actions/workflows/ci.yml)
 
-A Discord bot that integrates with my Bookorbit server.
+A Discord bot that lets the members of a Discord server search, request and suggest changes to books on a
+BookOrbit server, from one private `/library` panel. Terms are defined in [GLOSSARY.md](GLOSSARY.md) and
+hard-to-reverse decisions are in [docs/adr/](docs/adr/).
 
 ## Status
 
