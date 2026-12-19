@@ -7,7 +7,7 @@ import { createSafeFetch } from '../../bookorbit/safety.js';
 import { NotImplementedError } from '../../shared/not-implemented.js';
 import type { DevBookOrbit } from './dev-bookorbit.js';
 import { confirmDevBookOrbit, readDevSeed, refuseRealBookOrbitPort } from './dev-bookorbit.js';
-import { sweepLeftovers } from './leftovers.js';
+import { sweepLeftoverBooks, sweepLeftoverRequests } from './leftovers.js';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -28,14 +28,16 @@ export async function setup(project: TestProject): Promise<void> {
     apiKey,
     fetch: createSafeFetch({ readOnly: false, dryRun: false }),
   });
+  const books = await sweepLeftoverBooks(client);
+  if (books > 0) console.warn(`[integration] deleted ${books} tagged books left by an earlier run`);
   try {
-    const cleaned = await sweepLeftovers(client);
-    if (cleaned > 0) console.warn(`[integration] cleaned up ${cleaned} leftovers from an earlier run`);
+    const requests = await sweepLeftoverRequests(client);
+    if (requests > 0)
+      console.warn(`[integration] cancelled ${requests} tagged requests left by an earlier run`);
   } catch (err) {
-    // The client's methods arrive with #16; until then the sweep can't run. Say so, so a sweep that
-    // stops halfway (some methods done, others not) is never silent.
+    // The book request methods arrive with #69; until then that half of the sweep can't run. Say so.
     if (!(err instanceof NotImplementedError)) throw err;
-    console.warn(`[integration] leftover sweep skipped: ${err.message}`);
+    console.warn(`[integration] request sweep skipped: ${err.message}`);
   }
 
   project.provide('devBookOrbit', dev);

@@ -4,7 +4,7 @@
 //
 // Safe to run more than once: anything that already exists is reused.
 
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { chown, copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const env = (name, fallback) => {
@@ -104,6 +104,21 @@ async function downloadEbooks() {
     if (!(await exists(target))) await copyFile(cached, target);
   }
   log(`books folder has ${(await readdir('/books')).filter((f) => f.endsWith('.epub')).length} epub files`);
+  // This container runs as root, so everything it writes is root's. BookOrbit runs as UID:GID 1000:1000
+  // (PUID/PGID default) and needs to write in /books to store uploads.
+  await chownTree('/books', BOOKORBIT_UID, BOOKORBIT_GID);
+}
+
+const BOOKORBIT_UID = 1000;
+const BOOKORBIT_GID = 1000;
+
+async function chownTree(path, uid, gid) {
+  await chown(path, uid, gid);
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) await chownTree(child, uid, gid);
+    else await chown(child, uid, gid);
+  }
 }
 
 async function download(url, attempts = 3) {
@@ -150,13 +165,25 @@ async function ensureUser(token, account, name, permissionNames, libraryIds) {
     allow: [409],
   });
   if (created.status === 409) {
-    log(`user "${account.username}" already exists`);
-    return;
+    // Re-apply the permissions, so a server seeded before a permission was added here gets it too.
+    const { data } = await api('GET', `/users?search=${encodeURIComponent(account.username)}`, { token });
+    const existing = (data?.users ?? []).find((u) => u.username === account.username);
+    if (!existing) throw new Error(`user "${account.username}" exists but was not found by search`);
+    await api('PUT', `/users/${existing.id}/permissions`, { token, body: { permissionNames } });
+    log(`user "${account.username}" already exists, permissions updated`);
+    return existing.id;
   }
   // New users get an invite link instead of a password. Use it to set the known dev password.
   const resetToken = new URL(created.data.resetUrl).searchParams.get('token');
   await api('POST', '/auth/reset-password', { body: { token: resetToken, newPassword: account.password } });
   log(`created user "${account.username}"`);
+  return created.data.id;
+}
+
+// New users get viewer access to their libraries. The bot edits and deletes books, which needs editor.
+async function ensureLibraryAccess(token, libraryId, userId, accessLevel) {
+  await api('PATCH', `/libraries/${libraryId}/access/${userId}`, { token, body: { accessLevel } });
+  log(`user #${userId} has ${accessLevel} access to library #${libraryId}`);
 }
 
 async function ensureMailpit(token) {
@@ -206,17 +233,44 @@ async function saveKey(access, keyToken) {
   await writeFile(STATE_FILE, JSON.stringify(next, null, 2));
 }
 
+// A BookOrbit API key can only use the permissions it was created with (and its owner still holds), so
+// the keys get every bot permission except api_keys, which keys can't hold.
+const BOT_PERMISSIONS = [
+  'api_keys',
+  'library_download',
+  'library_upload',
+  'library_edit_metadata',
+  'library_delete_books',
+  'book_request_access',
+  'manage_book_requests',
+  // Find members by email and read their library access, for account linking (#1, #16).
+  'manage_users',
+  'notification_access',
+];
+const BOT_KEY_PERMISSIONS = BOT_PERMISSIONS.filter((p) => p !== 'api_keys');
+
+const samePermissions = (a, b) => a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
+
 async function createBotKeys() {
   const token = await login(bot);
   const { data } = await api('GET', '/api-keys', { token });
-  const existing = Array.isArray(data) ? data : (data?.items ?? data?.keys ?? []);
+  const existing = (Array.isArray(data) ? data : (data?.items ?? data?.keys ?? [])).filter((k) => !k.revokedAt);
   for (const access of ['read', 'write']) {
     const name = `discord-dev-bot-${access}`;
-    if (existing.some((k) => k.name === name)) {
+    const current = existing.filter((k) => k.name === name);
+    if (current.length === 1 && samePermissions(current[0].permissions ?? [], BOT_KEY_PERMISSIONS)) {
       log(`API key "${name}" already exists (its token is in dev/.state/seed-output.json)`);
       continue;
     }
-    const { data: createdKey } = await api('POST', '/api-keys', { token, body: { name, access, expiresInDays: null } });
+    // Missing, duplicated or made with other permissions (a key's permissions can't be changed): replace it.
+    for (const key of current) {
+      await api('DELETE', `/api-keys/${key.id}`, { token });
+      log(`revoked API key "${name}" (#${key.id}): its permissions are out of date`);
+    }
+    const { data: createdKey } = await api('POST', '/api-keys', {
+      token,
+      body: { name, access, expiresInDays: null, permissions: BOT_KEY_PERMISSIONS },
+    });
     await saveKey(access, createdKey.token);
     log(`created ${access} API key "${name}" (token saved to dev/.state/seed-output.json)`);
   }
@@ -229,22 +283,8 @@ async function main() {
   const library = await ensureLibrary(adminToken);
 
   await ensureUser(adminToken, member, 'Dev Member', ['library_download', 'book_request_access', 'email_send', 'notification_access'], [library.id]);
-  await ensureUser(
-    adminToken,
-    bot,
-    'Discord Dev Bot',
-    [
-      'api_keys',
-      'library_download',
-      'library_upload',
-      'library_edit_metadata',
-      'library_delete_books',
-      'book_request_access',
-      'manage_book_requests',
-      'notification_access',
-    ],
-    [library.id],
-  );
+  const botId = await ensureUser(adminToken, bot, 'Discord Dev Bot', BOT_PERMISSIONS, [library.id]);
+  await ensureLibraryAccess(adminToken, library.id, botId, 'editor');
   await ensureMailpit(adminToken);
   // Dev-only keys for a throwaway server, saved to the gitignored dev/.state folder.
   await createBotKeys();

@@ -80,6 +80,21 @@ Some features depend on optional settings, and the bot logs which ones are off a
   reverse proxy can fail on home routers (no NAT hairpinning) or be blocked by an auth layer in front of it.
 - **Without SMTP**, members cannot link their account by email; a BookOrbit admin links them by hand.
 
+**Setting up the bot's BookOrbit account.** Do this once on your BookOrbit, as an admin, before starting the
+bot:
+
+1. Create a user for the bot, such as `discord-bot`. Not a superuser: its key sits in the bot's settings.
+2. Give it these permissions: `api_keys`, `library_download`, `library_upload`, `library_edit_metadata`,
+   `library_delete_books`, `book_request_access`, `manage_book_requests`, `manage_users` and
+   `notification_access`.
+3. Give it access to every library members should see, with **editor** access where members may edit or
+   remove books (BookOrbit gives new users viewer).
+4. Sign in as the bot and create an API key with **write** access and the same permissions ticked (all but
+   `api_keys`). Put it in `BOOKORBIT_API_KEY`.
+
+A key can only ever use the permissions ticked when it was created, and they can't be changed later. If you
+add a permission to the bot's account afterwards, create a new key and replace the old one.
+
 **Secrets from files.** `DISCORD_BOT_TOKEN`, `BOOKORBIT_API_KEY`, `SMTP_PASSWORD` and `LOG_HASH_SECRET` can
 be read from a file instead, as with Docker secrets: set `DISCORD_BOT_TOKEN_FILE=/run/secrets/discord_token`.
 Setting both a variable and its `_FILE` is an error.
