@@ -294,7 +294,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, options: LoadConfigOptions = 
     'an http(s) URL with no query or user:password, such as https://books.example.com',
   );
   const apiKey = r.required('BOOKORBIT_API_KEY', text, 'an API key');
-  // Fail safe: read-only unless someone deliberately turns it off.
+  // Failsafe: read-only unless someone deliberately turns it off.
   const readOnly = r.flag('BOOKORBIT_READ_ONLY', true) ?? true;
   const dryRun = r.flag('BOOKORBIT_DRY_RUN', false) ?? false;
 
