@@ -45,16 +45,14 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
           <div style="font-size: 14px; color: #b5bac1">Find a book, browse, or ask the admins to add one.</div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-          <div class="st"><span class="sn">1,284</span><span class="sl">books</span></div>
-          <div class="st"><span class="sn">12</span><span class="sl">added this week</span></div>
-          <div class="st"><span class="sn">2</span><span class="sl">your open requests</span></div>
+          <div class="st"><span class="sn">1,284</span><span class="sl">books in all libraries</span></div>
+          <div class="st"><span class="sn" style="font-size: 16px; line-height: 28px">Dune</span><span class="sl">newest book · 2 days ago</span></div>
+          <div class="st"><span class="sn">2 open</span><span class="sl">your requests · 1 closed</span></div>
         </div>
         <div class="sel"><span>Library: All libraries</span><span aria-hidden="true">⌄</span></div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px">
           <button class="btn p">Search</button>
-          <button class="btn s">Browse</button>
           <button class="btn s">Recently added</button>
-          <button class="btn s">Request a book</button>
           <button class="btn s">My requests</button>
         </div>
       </div>
@@ -80,9 +78,11 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
   <div class="note">How it maps to Discord</div>
   <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
     <div>One slash command with no options. Everything after it is buttons, selects and modals.</div>
-    <div>Each button edits the same private message in place (Search results, Browse pages, a book card), with a “Back to panel” button.</div>
+    <div>Each button edits the same private message in place (Search results, a book card, My requests), with a “Back to panel” button.</div>
+    <div>The tiles are an embed's inline fields: read-only, side by side. The three buttons are the way in. Browse is Search with an empty query; “Request a book” is a button on the My requests screen.</div>
+    <div>The tiles always cover all libraries. The library select only filters Search and Recently added.</div>
     <div>Private messages disappear when Discord reloads; running /library again brings the panel back.</div>
-    <div>The library select is there in case libraries end up mattering; it can be dropped.</div>
+    <div>The select holds at most 24 libraries. It is hidden when there is only one, and Search and Recently added are disabled when there are none.</div>
   </div>
 </div>
 </x-dc>
