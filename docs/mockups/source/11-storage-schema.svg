@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="860" viewBox="0 0 1440 860" font-family="Consolas, 'Courier New', monospace">
+<rect width="1440" height="860" fill="#fafaf8"/>
+<text x="40" y="38" font-size="24" font-weight="bold" fill="#222">Bot storage (SQLite, issue #19)</text>
+<text x="40" y="58" font-size="13" fill="#666" font-family="Arial, sans-serif">Discord ids are TEXT. BookOrbit ids are INTEGER. Times are unix milliseconds (UTC).</text>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#444"/></marker></defs>
+<polyline points="540,153.0 490,153.0 490,123.0 440,123.0" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<text x="452" y="113.0" font-size="12" fill="#444" font-family="Arial, sans-serif">same server</text>
+<polyline points="540,243.0 520,243.0 520,413.0 440,413.0" fill="none" stroke="#444" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<text x="446" y="435.0" font-size="12" fill="#444" font-family="Arial, sans-serif">same person</text>
+<line x1="1090" y1="123.0" x2="1040" y2="117.0" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1090,263.0 1065,263.0 1065,131.0 1040,131.0" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<rect x="40" y="70" width="400" height="128" rx="8" fill="#fff" stroke="#3b6fd4" stroke-width="2"/>
+<path d="M40 108 V78 a8 8 0 0 1 8 -8 H432 a8 8 0 0 1 8 8 V108 z" fill="#3b6fd4"/>
+<text x="54" y="95" font-size="18" font-weight="bold" fill="#fff">server_settings</text>
+<text x="54" y="128.0" font-size="15" fill="#222" font-weight="bold">guild_id</text>
+<text x="275" y="128.0" font-size="14" fill="#666">TEXT</text>
+<text x="428" y="128.0" font-size="13" fill="#3b6fd4" text-anchor="end" font-family="Arial, sans-serif">PK</text>
+<rect x="41" y="138.0" width="398" height="30" fill="#f4f4f0"/>
+<text x="54" y="158.0" font-size="15" fill="#222">requests_channel_id</text>
+<text x="275" y="158.0" font-size="14" fill="#666">TEXT</text>
+<text x="428" y="158.0" font-size="13" fill="#3b6fd4" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="54" y="188.0" font-size="15" fill="#222">undo_window_minutes</text>
+<text x="275" y="188.0" font-size="14" fill="#666">INTEGER</text>
+<text x="428" y="188.0" font-size="13" fill="#3b6fd4" text-anchor="end" font-family="Arial, sans-serif">default 60</text>
+<rect x="40" y="360" width="400" height="128" rx="8" fill="#fff" stroke="#2e8b6e" stroke-width="2"/>
+<path d="M40 398 V368 a8 8 0 0 1 8 -8 H432 a8 8 0 0 1 8 8 V398 z" fill="#2e8b6e"/>
+<text x="54" y="385" font-size="18" font-weight="bold" fill="#fff">account_links</text>
+<text x="54" y="418.0" font-size="15" fill="#222" font-weight="bold">discord_user_id</text>
+<text x="275" y="418.0" font-size="14" fill="#666">TEXT</text>
+<text x="428" y="418.0" font-size="13" fill="#2e8b6e" text-anchor="end" font-family="Arial, sans-serif">PK</text>
+<rect x="41" y="428.0" width="398" height="30" fill="#f4f4f0"/>
+<text x="54" y="448.0" font-size="15" fill="#222">bookorbit_user_id</text>
+<text x="275" y="448.0" font-size="14" fill="#666">INTEGER</text>
+<text x="428" y="448.0" font-size="13" fill="#2e8b6e" text-anchor="end" font-family="Arial, sans-serif">UNIQUE</text>
+<text x="54" y="478.0" font-size="15" fill="#222">linked_at</text>
+<text x="275" y="478.0" font-size="14" fill="#666">INTEGER</text>
+<text x="428" y="478.0" font-size="13" fill="#2e8b6e" text-anchor="end" font-family="Arial, sans-serif">ms</text>
+<rect x="540" y="70" width="500" height="398" rx="8" fill="#fff" stroke="#c2571a" stroke-width="2"/>
+<path d="M540 108 V78 a8 8 0 0 1 8 -8 H1032 a8 8 0 0 1 8 8 V108 z" fill="#c2571a"/>
+<text x="554" y="95" font-size="18" font-weight="bold" fill="#fff">admin_requests</text>
+<text x="554" y="128.0" font-size="15" fill="#222" font-weight="bold">id</text>
+<text x="775" y="128.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1028" y="128.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">PK</text>
+<rect x="541" y="138.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="158.0" font-size="15" fill="#222">guild_id</text>
+<text x="775" y="158.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="158.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">FK</text>
+<text x="554" y="188.0" font-size="15" fill="#222">kind</text>
+<text x="775" y="188.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="188.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">edit | removal</text>
+<rect x="541" y="198.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="218.0" font-size="15" fill="#222">book_id</text>
+<text x="775" y="218.0" font-size="14" fill="#666">INTEGER</text>
+<text x="554" y="248.0" font-size="15" fill="#222">requester_discord_id</text>
+<text x="775" y="248.0" font-size="14" fill="#666">TEXT</text>
+<rect x="541" y="258.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="278.0" font-size="15" fill="#222">reason</text>
+<text x="775" y="278.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="278.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">NULL, removal only</text>
+<text x="554" y="308.0" font-size="15" fill="#222">status</text>
+<text x="775" y="308.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="308.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">CHECK</text>
+<rect x="541" y="318.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="338.0" font-size="15" fill="#222">card_channel_id</text>
+<text x="775" y="338.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="338.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="554" y="368.0" font-size="15" fill="#222">card_message_id</text>
+<text x="775" y="368.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="368.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<rect x="541" y="378.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="398.0" font-size="15" fill="#222">decided_by</text>
+<text x="775" y="398.0" font-size="14" fill="#666">TEXT</text>
+<text x="1028" y="398.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="554" y="428.0" font-size="15" fill="#222">decided_at</text>
+<text x="775" y="428.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1028" y="428.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">NULL, ms</text>
+<rect x="541" y="438.0" width="498" height="30" fill="#f4f4f0"/>
+<text x="554" y="458.0" font-size="15" fill="#222">created_at</text>
+<text x="775" y="458.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1028" y="458.0" font-size="13" fill="#c2571a" text-anchor="end" font-family="Arial, sans-serif">ms</text>
+<rect x="1090" y="210" width="330" height="338" rx="8" fill="#fff" stroke="#b5892e" stroke-width="2"/>
+<path d="M1090 248 V218 a8 8 0 0 1 8 -8 H1412 a8 8 0 0 1 8 8 V248 z" fill="#b5892e"/>
+<text x="1104" y="235" font-size="18" font-weight="bold" fill="#fff">request_books</text>
+<text x="1104" y="268.0" font-size="15" fill="#222" font-weight="bold">request_id</text>
+<text x="1240" y="268.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1408" y="268.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">PK, FK</text>
+<rect x="1091" y="278.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="298.0" font-size="15" fill="#222">title</text>
+<text x="1240" y="298.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="298.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="1104" y="328.0" font-size="15" fill="#222">authors</text>
+<text x="1240" y="328.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="328.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL, JSON list</text>
+<rect x="1091" y="338.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="358.0" font-size="15" fill="#222">series_name</text>
+<text x="1240" y="358.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="358.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="1104" y="388.0" font-size="15" fill="#222">series_index</text>
+<text x="1240" y="388.0" font-size="14" fill="#666">REAL</text>
+<text x="1408" y="388.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<rect x="1091" y="398.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="418.0" font-size="15" fill="#222">genres</text>
+<text x="1240" y="418.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="418.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL, JSON list</text>
+<text x="1104" y="448.0" font-size="15" fill="#222">tags</text>
+<text x="1240" y="448.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="448.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL, JSON list</text>
+<rect x="1091" y="458.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="478.0" font-size="15" fill="#222">description</text>
+<text x="1240" y="478.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="478.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<text x="1104" y="508.0" font-size="15" fill="#222">format</text>
+<text x="1240" y="508.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="508.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<rect x="1091" y="518.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="538.0" font-size="15" fill="#222">library_name</text>
+<text x="1240" y="538.0" font-size="14" fill="#666">TEXT</text>
+<text x="1408" y="538.0" font-size="13" fill="#b5892e" text-anchor="end" font-family="Arial, sans-serif">NULL</text>
+<rect x="1090" y="70" width="330" height="98" rx="8" fill="#fff" stroke="#7a4bb5" stroke-width="2"/>
+<path d="M1090 108 V78 a8 8 0 0 1 8 -8 H1412 a8 8 0 0 1 8 8 V108 z" fill="#7a4bb5"/>
+<text x="1104" y="95" font-size="18" font-weight="bold" fill="#fff">held_deletes</text>
+<text x="1104" y="128.0" font-size="15" fill="#222" font-weight="bold">request_id</text>
+<text x="1240" y="128.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1408" y="128.0" font-size="13" fill="#7a4bb5" text-anchor="end" font-family="Arial, sans-serif">PK, FK</text>
+<rect x="1091" y="138.0" width="328" height="30" fill="#f4f4f0"/>
+<text x="1104" y="158.0" font-size="15" fill="#222">due_at</text>
+<text x="1240" y="158.0" font-size="14" fill="#666">INTEGER</text>
+<text x="1408" y="158.0" font-size="13" fill="#7a4bb5" text-anchor="end" font-family="Arial, sans-serif">ms</text>
+<rect x="1090" y="580" width="330" height="110" rx="8" fill="none" stroke="#999" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1104" y="610" font-size="16" font-weight="bold" fill="#777">pending_link_codes</text>
+<text x="1104" y="638" font-size="13" fill="#777" font-family="Arial, sans-serif">Added later by #81 (emailed</text>
+<text x="1104" y="656" font-size="13" fill="#777" font-family="Arial, sans-serif">link codes). Not part of #19.</text>
+<text x="40" y="640" font-size="15" font-weight="bold" fill="#222" font-family="Arial, sans-serif">Notes</text>
+<text x="40" y="666" font-size="14" fill="#333" font-family="Arial, sans-serif">- When the bot leaves a server: delete its server_settings row. admin_requests and held_deletes for it go too.</text>
+<text x="40" y="690" font-size="14" fill="#333" font-family="Arial, sans-serif">- Held delete: an approved removal waits until due_at, then the bot calls BookOrbit. Undo removes the row.</text>
+<text x="40" y="714" font-size="14" fill="#333" font-family="Arial, sans-serif">- request_books: an edit fills the proposed values (NULL = unchanged). A removal fills title, format and library_name (what it shows), the rest stay NULL.</text>
+<text x="40" y="738" font-size="14" fill="#333" font-family="Arial, sans-serif">- Panel state is not stored. It travels in each button's custom_id.</text>
+<text x="40" y="762" font-size="14" fill="#333" font-family="Arial, sans-serif">- Migrations: numbered .sql files in src/storage/migrations/, tracked with PRAGMA user_version.</text>
+<text x="40" y="840" font-size="12" fill="#888" font-family="Arial, sans-serif">Solid arrow: foreign key. Dashed arrow: same value, no foreign key (a link can be removed while old requests stay).</text>
+</svg>
