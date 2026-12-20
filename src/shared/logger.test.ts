@@ -69,7 +69,7 @@ describe('createLogger', () => {
 
   it('adds the interaction context to every line written inside it, including after awaits', async () => {
     const { lines, log } = capture();
-    const context = { interactionId: '7', userId: '100', guildId: '200', action: 'panel:browse' };
+    const context = { interactionId: '7', userId: '100', guildId: '200', action: 'panel:search' };
     await withLogContext(context, async () => {
       await Promise.resolve();
       log.info('inside');

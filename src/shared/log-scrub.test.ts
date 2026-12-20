@@ -35,7 +35,7 @@ describe('scrubText', () => {
   });
 
   it('leaves ordinary text alone', () => {
-    const text = '{"msg":"book fetched","bookId":42,"action":"panel:browse"}';
+    const text = '{"msg":"book fetched","bookId":42,"action":"panel:search"}';
     expect(scrubText(text, { hashSecret: SECRET })).toBe(text);
   });
 });
