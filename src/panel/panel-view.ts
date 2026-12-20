@@ -111,8 +111,10 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
     .setAccentColor(COLOR)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('## BookOrbit library\nFind a book, or ask the admins to add one.'),
-      new TextDisplayBuilder().setContent(tileLines(tileTexts(state, now))),
-    );
+    )
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(tileLines(tileTexts(state, now))))
+    .addSeparatorComponents(new SeparatorBuilder());
   const status = statusLine(state, libraries);
   if (status !== undefined) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(status));
   container.addActionRowComponents(...rows);
