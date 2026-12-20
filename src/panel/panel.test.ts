@@ -229,13 +229,16 @@ describe('opening the panel', () => {
 });
 
 describe('libraries', () => {
-  it('shows only the name, with no select, when there is one library', async () => {
+  it('shows the one library in a disabled select, with no status line', async () => {
     const bookOrbit = new FakeBookOrbit();
     bookOrbit.users.find((u) => u.id === SAMPLE.botId)?.libraryAccess.pop();
     const open = await openPanel(createPanel(bookOrbit));
     const done = open.replies[1];
-    expect(select(done)).toBeUndefined();
-    expect(status(done)).toBe('Library: Public Domain');
+    expect(select(done)).toMatchObject({
+      disabled: true,
+      options: [{ label: 'Library: Public Domain', value: '1', default: true }],
+    });
+    expect(status(done)).toBe('');
     expect(tiles(done)[0]).toBe('6 | Moby Dick; Or, The Whale | –');
     expect(enabled(done)).toEqual(['Search', 'Recently added', 'My requests']);
   });

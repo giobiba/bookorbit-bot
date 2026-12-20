@@ -88,6 +88,9 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
   if (tiles === undefined || state.kind === 'failed') {
     // Nothing to offer yet, or the load failed: a disabled select showing "All libraries".
     rows.push(selectRow([], 'all', true));
+  } else if (libraries.length === 1) {
+    // Nothing to choose: the one library, in a select that can't be opened.
+    rows.push(selectRow(libraries, libraries[0].id, true, false));
   } else if (libraries.length >= 2) {
     rows.push(selectRow(libraries, picked, false));
   }
@@ -182,7 +185,7 @@ function tileTexts(state: PanelState, now: number): [TileText, TileText, TileTex
   ];
 }
 
-/** The line under the tiles: BookOrbit's state, the only library's name, or a note that there is none. */
+/** The line under the tiles: BookOrbit's state, or a note that there are no libraries. */
 function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): string | undefined {
   if (state.kind === 'loading') return 'Waiting for BookOrbit to respond…';
   if (state.kind === 'failed') {
@@ -190,7 +193,6 @@ function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): stri
   }
   if (libraries.length === 0)
     return 'No libraries available. Ask an admin to give the bot access to a library.';
-  if (libraries.length === 1) return `Library: ${libraries[0].name}`;
   return undefined;
 }
 
@@ -316,6 +318,7 @@ function selectRow(
   libraries: readonly PanelLibrary[],
   picked: LibraryChoice,
   disabled: boolean,
+  withAll = true,
 ): ActionRowBuilder<StringSelectMenuBuilder> {
   const option = (value: LibraryChoice, name: string): StringSelectMenuOptionBuilder =>
     new StringSelectMenuOptionBuilder()
@@ -326,7 +329,10 @@ function selectRow(
     .setCustomId(encodeCustomId({ area: 'panel', action: 'library', args: [] }))
     .setPlaceholder('Library: All libraries')
     .setDisabled(disabled)
-    .addOptions(option('all', 'All libraries'), ...libraries.map((l) => option(l.id, l.name)));
+    .addOptions(
+      ...(withAll ? [option('all', 'All libraries')] : []),
+      ...libraries.map((l) => option(l.id, l.name)),
+    );
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
 }
 
