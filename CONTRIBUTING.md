@@ -234,8 +234,9 @@ GitHub Actions runs two workflows. Both are required checks on `main`.
   it locally, run the same npm scripts.
 - **Coverage floor:** 80% of statements, branches and lines (`vitest.config.js`), with no floor on functions
   while placeholders count against it (#57).
-- **Not in CI:** integration tests against the dev BookOrbit (a nightly run is planned) and the Docker image
-  (#14).
+- **`docker` job:** builds the image with the Node version from `.nvmrc` (no push), then starts it with no
+  settings and checks that it exits with code 1 and lists the missing ones.
+- **Not in CI:** integration tests against the dev BookOrbit (a nightly run is planned).
 - Actions are pinned to major tags, which Dependabot updates. The actionlint image tag in `ci.yml` is bumped
   by hand.
 

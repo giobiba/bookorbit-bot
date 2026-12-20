@@ -65,7 +65,7 @@ with code 1 without starting. Secret values are never printed. Never commit real
 | -------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------- |
 | `DISCORD_BOT_TOKEN`, `DISCORD_CLIENT_ID`     | required                      | The Discord bot.                                                          |
 | `DISCORD_GUILD_ID`                           | global commands               | Register slash commands on one server only.                               |
-| `BOOKORBIT_URL`                              | required                      | Where the bot calls BookOrbit's API, such as `http://bookorbit:3000`.     |
+| `BOOKORBIT_URL`                              | required                      | Where the bot calls BookOrbit's API, such as `http://bookorbit-app:3000`. |
 | `BOOKORBIT_PUBLIC_URL`                       | unset: no links               | Where members open BookOrbit in a browser.                                |
 | `BOOKORBIT_API_KEY`                          | required                      | The bot account's API key.                                                |
 | `BOOKORBIT_READ_ONLY`, `BOOKORBIT_DRY_RUN`   | `true`, `false`               | Safety switches, see `src/bookorbit/safety.ts`.                           |
@@ -74,6 +74,16 @@ with code 1 without starting. Secret values are never printed. Never commit real
 | `UNDO_WINDOW`                                | `1h`                          | How long removals can be undone, `1m` to `7d`. Servers can set their own. |
 | `DATABASE_PATH`                              | `./data/bookorbit-bot.sqlite` | The bot's SQLite file.                                                    |
 | `LOG_LEVEL`, `LOG_PRETTY`, `LOG_HASH_SECRET` | see [Logs](#logs)             |                                                                           |
+
+**Running it.** BookOrbit must be up first: the bot joins its `bookorbit_default` network and reaches it by
+container name. Then, from a checkout with your `.env` filled in:
+
+```sh
+NODE_VERSION=$(cat .nvmrc) docker compose up -d --build
+```
+
+`NODE_VERSION` has no default, so the image always uses the Node version CI tests. The bot's data lives in the
+`bookorbit-bot-data` volume, and compose always points `DATABASE_PATH` at it.
 
 Some features depend on optional settings, and the bot logs which ones are off at startup:
 

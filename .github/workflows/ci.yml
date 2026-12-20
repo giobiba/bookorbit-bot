@@ -59,3 +59,27 @@ jobs:
       - name: Lint the workflows
         if: ${{ !cancelled() }}
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+
+  # Builds the image (no push) and starts it with no settings: it must exit with code 1 and list the config
+  # errors. Separate from `verify` so a Docker failure doesn't hide lint failures, and the reverse.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the Node version
+        id: node
+        run: echo "version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image
+        run: docker build --build-arg NODE_VERSION="${{ steps.node.outputs.version }}" -t bookorbit-bot:ci .
+
+      - name: Smoke test - no settings means exit code 1 and a list of errors
+        run: |
+          code=0
+          docker run --rm bookorbit-bot:ci > smoke.log 2>&1 || code=$?
+          cat smoke.log
+          test "$code" -eq 1
+          grep -q DISCORD_BOT_TOKEN smoke.log
+          grep -q BOOKORBIT_API_KEY smoke.log

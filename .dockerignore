@@ -1,0 +1,12 @@
+.env*
+.git
+.github
+.idea
+.husky
+node_modules
+dist
+coverage
+data
+dev
+docs
+scripts
