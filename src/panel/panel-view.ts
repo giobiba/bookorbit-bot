@@ -12,6 +12,7 @@ import {
   type MessageEditOptions,
   MessageFlags,
   SeparatorBuilder,
+  SeparatorSpacingSize,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
   TextDisplayBuilder,
@@ -112,9 +113,9 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('## BookOrbit library\nFind a book, or ask the admins to add one.'),
     )
-    .addSeparatorComponents(new SeparatorBuilder())
+    .addSeparatorComponents(roomySeparator())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(tileLines(tileTexts(state, now))))
-    .addSeparatorComponents(new SeparatorBuilder());
+    .addSeparatorComponents(roomySeparator());
   const status = statusLine(state, libraries);
   if (status !== undefined) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(status));
   container.addActionRowComponents(...rows);
@@ -135,9 +136,14 @@ export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryCho
   const container = new ContainerBuilder()
     .setAccentColor(COLOR)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${titles[screen]}\nComing soon.`))
-    .addSeparatorComponents(new SeparatorBuilder())
+    .addSeparatorComponents(roomySeparator())
     .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(back));
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
+}
+
+/** A line with extra room above and below it. */
+function roomySeparator(): SeparatorBuilder {
+  return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large);
 }
 
 /** One tile: a headline and the small label under it. */
