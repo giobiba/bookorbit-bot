@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageText, panelMessage, type PanelState, shortTitle } from './panel-view.js';
+import { ageText, panelMessage, type PanelState, shortTitle, titleForTile } from './panel-view.js';
 
 describe('shortTitle', () => {
   it.each([
@@ -13,6 +13,17 @@ describe('shortTitle', () => {
     ['; odd', '; odd'],
   ])('%s becomes %s', (title, short) => {
     expect(shortTitle(title)).toBe(short);
+  });
+});
+
+describe('titleForTile', () => {
+  it('keeps the whole title when it fits the column', () => {
+    expect(titleForTile('Moby Dick; Or, The Whale')).toBe('Moby Dick; Or, The Whale');
+    expect(titleForTile('Dune: Book One')).toBe('Dune: Book One');
+  });
+
+  it('uses the short form when the whole title does not fit', () => {
+    expect(titleForTile('Frankenstein; or, the Modern Prometheus')).toBe('Frankenstein');
   });
 });
 

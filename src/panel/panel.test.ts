@@ -104,7 +104,10 @@ describe('opening the panel', () => {
     expect(open.replies.map((r) => r.kind)).toEqual(['reply', 'editReply']);
     expect(open.replies[0].payload.flags).toBe(MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
     const done = open.replies[1];
-    expect(tiles(done)).toEqual(['7 | Moby Dick | –', 'books | newest book · 2d ago | no requests made']);
+    expect(tiles(done)).toEqual([
+      '7 | Moby Dick; Or, The Whale | –',
+      'books | newest book · 2d ago | no requests made',
+    ]);
     expect(view(done).texts[0]).toBe('## BookOrbit library\nFind a book, or ask the admins to add one.');
     expect(select(done)?.options).toEqual([
       expect.objectContaining({ label: 'Library: All libraries', value: 'all', default: true }),
@@ -233,7 +236,7 @@ describe('libraries', () => {
     const done = open.replies[1];
     expect(select(done)).toBeUndefined();
     expect(status(done)).toBe('Library: Public Domain');
-    expect(tiles(done)[0]).toBe('6 | Moby Dick | –');
+    expect(tiles(done)[0]).toBe('6 | Moby Dick; Or, The Whale | –');
     expect(enabled(done)).toEqual(['Search', 'Recently added', 'My requests']);
   });
 

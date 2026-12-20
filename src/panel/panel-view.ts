@@ -164,7 +164,7 @@ function tileTexts(state: PanelState, now: number): [TileText, TileText, TileTex
   }
   const newest = tiles.newest
     ? {
-        headline: shortTitle(tiles.newest.title),
+        headline: titleForTile(tiles.newest.title),
         label: `newest book · ${ageText(tiles.newest.addedAt, now)}`,
       }
     : { headline: '–', label: 'newest book' };
@@ -186,6 +186,11 @@ function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): stri
     return 'No libraries available. Ask an admin to give the bot access to a library.';
   if (libraries.length === 1) return `Library: ${libraries[0].name}`;
   return undefined;
+}
+
+/** The whole title when it fits the middle column, otherwise its short form (and "…" if even that is too long). */
+export function titleForTile(title: string): string {
+  return fits(title, HEADLINE_STYLE, NEWEST_COLUMN) ? title : shortTitle(title);
 }
 
 /**
@@ -218,6 +223,7 @@ export function ageText(iso: string, now: number): string {
 
 /** Column widths in pixels: the middle one, with the book title, gets the most room. */
 export const COLUMNS_PX = [130, 330, 170] as const;
+const NEWEST_COLUMN = 1;
 const BASE_PX = 16;
 // spaceScale: how wide a space really is next to its font size, measured in Discord. Small text's spaces
 // come out wider than their size says.
@@ -250,10 +256,15 @@ function textPx(text: string, style: LineStyle): number {
   return Array.from(text).reduce((sum, ch) => sum + emWidth(ch) * style.px, 0);
 }
 
+/** Whether the text fits in its column, with a little room to spare. */
+function fits(text: string, style: LineStyle, column: number): boolean {
+  return textPx(text, style) <= COLUMNS_PX[column] - 4;
+}
+
 /** Cuts text with "…" until it fits in its column. */
 function fit(text: string, style: LineStyle, column: number): string {
   let t = text;
-  while (t.length > 1 && textPx(t, style) > COLUMNS_PX[column] - 4) t = `${t.slice(0, -2)}…`;
+  while (t.length > 1 && !fits(t, style, column)) t = `${t.slice(0, -2)}…`;
   return t;
 }
 
