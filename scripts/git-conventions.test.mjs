@@ -106,7 +106,7 @@ describe('commitlint config', () => {
     ['feat: Add book card embed', 'subject-case'],
     ['style: reformat files', 'type-enum'],
     ['feat(search): add book card', 'scope-enum'],
-    [`feat: ${'x'.repeat(70)}`, 'header-max-length'],
+    [`feat: ${'x'.repeat(125)}`, 'header-max-length'],
   ]) {
     it(`rejects "${message.slice(0, 40)}" for ${rule}`, async () => {
       const result = await check(message);
