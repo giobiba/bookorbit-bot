@@ -1,16 +1,20 @@
-// What the /library panel looks like (mockup: docs/mockups/01-library-panel.png): an embed whose three
-// inline fields are the tiles, a library select, and the Search / Recently added / My requests buttons.
-// Everything here is pure: a state in, a Discord message out. Loading and caching are in ./panel-data.ts,
-// and handling clicks is in ./panel.ts.
+// What the /library panel looks like (mockup: docs/mockups/01-library-panel.png), built with Components V2:
+// one container holding a heading, the three tiles side by side, a status line, a library select and the
+// Search / Recently added / My requests buttons. V2 has no columns, so the tiles are two lines of text,
+// a heading line and a small line under it, with each tile padded by spaces of known width to start at
+// its own column (see "Tile columns" below). Everything here is pure: a state in, a Discord message out.
+// Loading and caching are in ./panel-data.ts, and handling clicks is in ./panel.ts.
 import {
   ActionRowBuilder,
-  type APIEmbedField,
-  type BaseMessageOptions,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
+  ContainerBuilder,
+  type MessageEditOptions,
+  MessageFlags,
+  SeparatorBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
+  TextDisplayBuilder,
 } from 'discord.js';
 
 import { encodeCustomId } from '../interactions/custom-id.js';
@@ -41,13 +45,18 @@ export type LibraryChoice = 'all' | number;
 export const PLACEHOLDER_SCREENS = ['search', 'recent', 'requests'] as const;
 export type PlaceholderScreen = (typeof PLACEHOLDER_SCREENS)[number];
 
+/** A panel message: Components V2, so it has a container and no content or embeds. */
+export interface PanelMessage {
+  flags: MessageFlags.IsComponentsV2;
+  components: NonNullable<MessageEditOptions['components']>;
+}
+
 /** Discord allows 25 select options: "All libraries" and 24 libraries. */
 export const MAX_LIBRARIES = 24;
 
 const COLOR = 0xe67e22;
 const RED_LINE = '\u001b[31m';
 const RESET = '\u001b[0m';
-const MAX_TITLE_LENGTH = 22;
 const MAX_LIBRARY_NAME_LENGTH = 80;
 
 export function encodeChoice(choice: LibraryChoice): string {
@@ -66,16 +75,11 @@ export function resolveChoice(choice: LibraryChoice, libraries: readonly PanelLi
   return choice !== 'all' && libraries.some((l) => l.id === choice) ? choice : 'all';
 }
 
-export function panelMessage(state: PanelState, choice: LibraryChoice): BaseMessageOptions {
+export function panelMessage(state: PanelState, choice: LibraryChoice, now = Date.now()): PanelMessage {
   const tiles = state.tiles;
   const libraries = tiles?.libraries ?? [];
   const picked = resolveChoice(choice, libraries);
   const loadingWithoutNumbers = state.kind === 'loading' && tiles === undefined;
-  const embed = new EmbedBuilder()
-    .setColor(COLOR)
-    .setTitle('BookOrbit library')
-    .setDescription('Find a book, or ask the admins to add one.')
-    .addFields(...tileFields(state), ...statusFields(state, libraries));
 
   const enabled = state.kind !== 'failed' && !loadingWithoutNumbers;
   const noLibraries = tiles !== undefined && libraries.length === 0;
@@ -102,56 +106,75 @@ export function panelMessage(state: PanelState, choice: LibraryChoice): BaseMess
     );
   }
   rows.push(new ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>().addComponents(...buttons));
-  return { embeds: [embed], components: rows };
+
+  const container = new ContainerBuilder()
+    .setAccentColor(COLOR)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('## BookOrbit library\nFind a book, or ask the admins to add one.'),
+      new TextDisplayBuilder().setContent(tileLines(tileTexts(state, now))),
+    );
+  const status = statusLine(state, libraries);
+  if (status !== undefined) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(status));
+  container.addActionRowComponents(...rows);
+  return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
 /** The "coming soon" screen a panel button opens until its own issue builds the real one. */
-export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryChoice): BaseMessageOptions {
+export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryChoice): PanelMessage {
   const titles: Record<PlaceholderScreen, string> = {
     search: 'Search',
     recent: 'Recently added',
     requests: 'My requests',
   };
-  const embed = new EmbedBuilder().setColor(COLOR).setTitle(titles[screen]).setDescription('Coming soon.');
   const back = new ButtonBuilder()
     .setCustomId(encodeCustomId({ area: 'panel', action: 'home', args: [encodeChoice(choice)] }))
     .setLabel('‹ Back to panel')
     .setStyle(ButtonStyle.Secondary);
-  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(back)] };
+  const container = new ContainerBuilder()
+    .setAccentColor(COLOR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${titles[screen]}\nComing soon.`))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(back));
+  return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
-function tileFields(state: PanelState): APIEmbedField[] {
+/** One tile: a headline and the small label under it. */
+interface TileText {
+  headline: string;
+  label: string;
+}
+
+function tileTexts(state: PanelState, now: number): [TileText, TileText, TileText] {
   const { tiles } = state;
   if (tiles === undefined) {
     if (state.kind === 'loading') {
       return [
-        tile('…', 'counting books'),
-        tile('…', 'fetching your newest books'),
-        tile('…', 'fetching your requests'),
+        { headline: '…', label: 'counting books' },
+        { headline: '…', label: 'fetching your newest books' },
+        { headline: '…', label: 'fetching your requests' },
       ];
     }
-    return [tile('–', 'books'), tile('–', 'newest book'), tile('–', 'your requests')];
+    return [
+      { headline: '–', label: 'books' },
+      { headline: '–', label: 'newest book' },
+      { headline: '–', label: 'your requests' },
+    ];
   }
-  const only = tiles.libraries.length === 1 ? tiles.libraries[0] : undefined;
-  const booksLabel =
-    tiles.libraries.length === 0 ? 'books' : `books in ${only ? only.name : 'all libraries'}`;
   const newest = tiles.newest
-    ? tile(
-        truncate(tiles.newest.title, MAX_TITLE_LENGTH),
-        `newest book · ${relativeTime(tiles.newest.addedAt)}`,
-      )
-    : tile('–', 'newest book');
+    ? {
+        headline: shortTitle(tiles.newest.title),
+        label: `newest book · ${ageText(tiles.newest.addedAt, now)}`,
+      }
+    : { headline: '–', label: 'newest book' };
   // No request client yet (#69), so nobody has requests to show.
-  const requests = tile('–', 'no requests made');
-  return [tile(tiles.total.toLocaleString('en-US'), booksLabel), newest, requests];
+  return [
+    { headline: tiles.total.toLocaleString('en-US'), label: 'books' },
+    newest,
+    { headline: '–', label: 'no requests made' },
+  ];
 }
 
 /** The line under the tiles: BookOrbit's state, the only library's name, or a note that there is none. */
-function statusFields(state: PanelState, libraries: readonly PanelLibrary[]): APIEmbedField[] {
-  const line = statusLine(state, libraries);
-  return line === undefined ? [] : [{ name: '\u200b', value: line }];
-}
-
 function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): string | undefined {
   if (state.kind === 'loading') return 'Waiting for BookOrbit to respond…';
   if (state.kind === 'failed') {
@@ -163,8 +186,111 @@ function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): stri
   return undefined;
 }
 
-function tile(headline: string, label: string): APIEmbedField {
-  return { name: headline, value: label, inline: true };
+/**
+ * A shorter form of a book title for a tile: drops the subtitle ("Frankenstein; or, the Modern Prometheus"
+ * becomes "Frankenstein", "Dune: Book One" becomes "Dune") and a trailing ", or ...".
+ */
+export function shortTitle(title: string): string {
+  const main = title
+    .split(/\s*(?:;|: | - | \()/)[0]
+    .replace(/,\s*or\b.*$/i, '')
+    .trim();
+  return main === '' ? title : main;
+}
+
+/** How long ago, such as "11d ago". Fixed text, since Discord's live timestamps can't be padded to a width. */
+export function ageText(iso: string, now: number): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return 'recently';
+  const minutes = Math.max(0, Math.floor((now - ms) / 60_000));
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / (60 * 24))}d ago`;
+}
+
+// --- Tile columns ---------------------------------------------------------------------------------------
+// Discord has no columns, so each tile is padded with spaces of known width (em, en, thin and hair spaces)
+// to start at its column. Character widths are estimates for Discord's font, and the spaceScale of each line
+// was measured in Discord, so the three tiles' headlines and labels start at the same place. If Discord
+// changes its font, re-measure: only these numbers need to change.
+
+/** Column widths in pixels: the middle one, with the book title, gets the most room. */
+export const COLUMNS_PX = [130, 330, 170] as const;
+const BASE_PX = 16;
+// spaceScale: how wide a space really is next to its font size, measured in Discord. Small text's spaces
+// come out wider than their size says.
+const HEADLINE_STYLE = { prefix: '### ', px: BASE_PX * 1.25, bold: true, spaceScale: 1 };
+const LABEL_STYLE = { prefix: '-# ', px: BASE_PX * 0.8, bold: false, spaceScale: 1.18 };
+type LineStyle = typeof HEADLINE_STYLE;
+
+/** Spaces of each width as a fraction of the font size, widest first. */
+const SPACES: readonly (readonly [string, number])[] = [
+  ['\u2003', 1],
+  ['\u2002', 0.5],
+  ['\u2009', 0.2],
+  ['\u200a', 0.1],
+];
+
+/** Rough width of a character in ems. */
+function emWidth(ch: string): number {
+  if ("ilj.,'!|:;".includes(ch)) return 0.25;
+  if ('ftr()'.includes(ch)) return 0.33;
+  if (ch === ' ') return 0.28;
+  if ('mw'.includes(ch)) return 0.8;
+  if ('MW'.includes(ch)) return 0.9;
+  if (ch >= 'A' && ch <= 'Z') return 0.64;
+  if (ch >= '0' && ch <= '9') return 0.56;
+  if ('·–…'.includes(ch)) return 0.5;
+  return 0.54;
+}
+
+function textPx(text: string, style: LineStyle): number {
+  return Array.from(text).reduce((sum, ch) => sum + emWidth(ch) * style.px, 0);
+}
+
+/** Cuts text with "…" until it fits in its column. */
+function fit(text: string, style: LineStyle, column: number): string {
+  let t = text;
+  while (t.length > 1 && textPx(t, style) > COLUMNS_PX[column] - 4) t = `${t.slice(0, -2)}…`;
+  return t;
+}
+
+/** Spaces that add up to about `gapPx` pixels on a line of this style. */
+function gap(gapPx: number, style: LineStyle): string {
+  let left = gapPx;
+  let out = '';
+  for (const [space, em] of SPACES) {
+    const width = em * style.px * style.spaceScale;
+    const n = Math.max(0, Math.floor(left / width));
+    out += space.repeat(n);
+    left -= n * width;
+  }
+  return out;
+}
+
+function tileLine(cells: string[], style: LineStyle): string {
+  const fitted = cells.map((cell, i) => fit(cell, style, i));
+  const text = fitted
+    .map((cell, i) => {
+      const shown = style.bold ? `**${cell}**` : cell;
+      return i === fitted.length - 1 ? shown : shown + gap(COLUMNS_PX[i] - textPx(cell, style), style);
+    })
+    .join('');
+  return style.prefix + text;
+}
+
+/** The three tiles: all headlines on one line, all labels under them. */
+function tileLines(tiles: [TileText, TileText, TileText]): string {
+  return [
+    tileLine(
+      tiles.map((t) => t.headline),
+      HEADLINE_STYLE,
+    ),
+    tileLine(
+      tiles.map((t) => t.label),
+      LABEL_STYLE,
+    ),
+  ].join('\n');
 }
 
 function selectRow(
@@ -197,12 +323,6 @@ function button(
     .setLabel(label)
     .setStyle(style)
     .setDisabled(disabled);
-}
-
-/** Discord shows "2 days ago" itself, and keeps it current. */
-function relativeTime(iso: string): string {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? 'recently' : `<t:${Math.floor(ms / 1000)}:R>`;
 }
 
 function truncate(text: string, max: number): string {

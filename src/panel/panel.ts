@@ -20,6 +20,7 @@ import { PanelData } from './panel-data.js';
 import {
   decodeChoice,
   type LibraryChoice,
+  type PanelMessage,
   panelMessage,
   type PanelState,
   PLACEHOLDER_SCREENS,
@@ -119,10 +120,13 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
 /** The first answer: a private reply to /library, or an update of the panel message for a click. */
 function first(
   interaction: ChatInputCommandInteraction | PanelInteraction,
-  message: ReturnType<typeof panelMessage>,
+  message: PanelMessage,
 ): Promise<unknown> {
   if (interaction.isChatInputCommand()) {
-    return interaction.reply({ ...message, flags: MessageFlags.Ephemeral });
+    return interaction.reply({
+      ...message,
+      flags: MessageFlags.Ephemeral | ((message as { flags?: number }).flags ?? 0),
+    } as never);
   }
   return interaction.update(message);
 }

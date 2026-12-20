@@ -1,4 +1,4 @@
-import { type APIEmbed, MessageFlags } from 'discord.js';
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BookOrbitHttpError } from '../bookorbit/errors.js';
@@ -22,18 +22,36 @@ interface Component {
   options?: { label: string; value: string; default?: boolean }[];
 }
 
-/** The embed and the components of one reply, as Discord would receive them. */
-function view(reply: RecordedReply): { embed: APIEmbed; components: Component[] } {
-  const payload = reply.payload as { embeds: APIEmbed[]; components: { components: Component[] }[] };
-  return { embed: payload.embeds[0], components: payload.components.flatMap((row) => row.components) };
+interface Node {
+  type: number;
+  content?: string;
+  components?: Component[];
 }
 
+/** The text displays and the controls of one reply, as Discord would receive them. */
+function view(reply: RecordedReply): { texts: string[]; components: Component[] } {
+  const payload = reply.payload as { flags: number; components: { components: Node[] }[] };
+  const nodes = payload.components[0].components;
+  return {
+    texts: nodes.flatMap((n) => (n.content === undefined ? [] : [n.content])),
+    components: nodes.flatMap((n) => n.components ?? []),
+  };
+}
+
+/** The tile lines without their padding: "headline | headline | headline", then the same for the labels. */
 function tiles(reply: RecordedReply): string[] {
-  return (view(reply).embed.fields ?? []).slice(0, 3).map((f) => `${f.name} | ${f.value}`);
+  const unpad = (line: string): string =>
+    line
+      .replace(/^(### |-# )/, '')
+      .replaceAll('**', '')
+      .split(/[\u2000-\u200a]+/)
+      .join(' | ');
+  return view(reply).texts[1].split('\n').map(unpad);
 }
 
+/** The line under the tiles, if the panel has one. */
 function status(reply: RecordedReply): string {
-  return (view(reply).embed.fields ?? [])[3]?.value ?? '';
+  return view(reply).texts[2] ?? '';
 }
 
 function control(reply: RecordedReply, label: string): Component {
@@ -84,14 +102,10 @@ describe('opening the panel', () => {
     const open = await openPanel(createPanel(bookOrbit));
 
     expect(open.replies.map((r) => r.kind)).toEqual(['reply', 'editReply']);
-    expect(open.replies[0].payload.flags).toBe(MessageFlags.Ephemeral);
+    expect(open.replies[0].payload.flags).toBe(MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
     const done = open.replies[1];
-    expect(tiles(done)).toEqual([
-      '7 | books in all libraries',
-      `Moby Dick; Or, The Wh… | newest book · <t:${Date.parse('2026-12-18T12:00:00Z') / 1000}:R>`,
-      '– | no requests made',
-    ]);
-    expect(view(done).embed.title).toBe('BookOrbit library');
+    expect(tiles(done)).toEqual(['7 | Moby Dick | –', 'books | newest book · 2d ago | no requests made']);
+    expect(view(done).texts[0]).toBe('## BookOrbit library\nFind a book, or ask the admins to add one.');
     expect(select(done)?.options).toEqual([
       expect.objectContaining({ label: 'Library: All libraries', value: 'all', default: true }),
       expect.objectContaining({ label: 'Library: Public Domain', value: '1' }),
@@ -113,9 +127,8 @@ describe('opening the panel', () => {
 
     const [loading] = command.replies;
     expect(tiles(loading)).toEqual([
-      '… | counting books',
-      '… | fetching your newest books',
-      '… | fetching your requests',
+      '… | … | …',
+      'counting books | fetching your newest books | fetching your requests',
     ]);
     expect(status(loading)).toBe('Waiting for BookOrbit to respond…');
     expect(enabled(loading)).toEqual([]);
@@ -131,7 +144,7 @@ describe('opening the panel', () => {
     vi.advanceTimersByTime(TILES_CACHE_MS - 1);
     const second = await openPanel(panel);
     expect(second.replies.map((r) => r.kind)).toEqual(['reply']);
-    expect(tiles(second.replies[0])[0]).toBe('7 | books in all libraries');
+    expect(tiles(second.replies[0])[0]).toBe('7 | Staff Handbook | –');
     expect(bookOrbit.calls).toEqual([]);
   });
 
@@ -144,9 +157,9 @@ describe('opening the panel', () => {
     vi.advanceTimersByTime(TILES_CACHE_MS);
     const second = await openPanel(panel);
     const [early, late] = second.replies;
-    expect(tiles(early)[0]).toBe('7 | books in all libraries');
+    expect(tiles(early)[0]).toBe('7 | Staff Handbook | –');
     expect(enabled(early)).toEqual(['select', 'Search', 'Recently added', 'My requests']);
-    expect(tiles(late)[0]).toBe('8 | books in all libraries');
+    expect(tiles(late)[0]).toBe('8 | Dracula | –');
   });
 
   it('shows the failed state with a refresh button after 10 seconds, keeping older numbers', async () => {
@@ -164,7 +177,7 @@ describe('opening the panel', () => {
     await opened;
 
     const failed = command.replies[1];
-    expect(tiles(failed)[0]).toBe('7 | books in all libraries');
+    expect(tiles(failed)[0]).toBe('7 | Staff Handbook | –');
     expect(status(failed)).toContain('Could not fetch BookOrbit. Retry with 🔄.');
     expect(enabled(failed)).toEqual(['🔄']);
     expect(select(failed)?.disabled).toBe(true);
@@ -178,7 +191,7 @@ describe('opening the panel', () => {
     const open = await openPanel(createPanel(bookOrbit));
 
     const failed = open.replies[1];
-    expect(tiles(failed)).toEqual(['– | books', '– | newest book', '– | your requests']);
+    expect(tiles(failed)).toEqual(['– | – | –', 'books | newest book | your requests']);
     expect(enabled(failed)).toEqual(['🔄']);
     expect(lines.some((l) => l.msg === 'could not load the panel from BookOrbit')).toBe(true);
   });
@@ -195,7 +208,7 @@ describe('opening the panel', () => {
     await panel.handle(again.interaction, decodeCustomId(refreshId) ?? { area: '', action: '', args: [] });
     expect(again.replies.map((r) => r.kind)).toEqual(['update', 'editReply']);
     expect(status(again.replies[0])).toBe('Waiting for BookOrbit to respond…');
-    expect(tiles(again.replies[1])[0]).toBe('7 | books in all libraries');
+    expect(tiles(again.replies[1])[0]).toBe('7 | Staff Handbook | –');
 
     bookOrbit.failNext('countBooks', new Error('boom'));
     vi.advanceTimersByTime(TILES_CACHE_MS);
@@ -220,7 +233,7 @@ describe('libraries', () => {
     const done = open.replies[1];
     expect(select(done)).toBeUndefined();
     expect(status(done)).toBe('Library: Public Domain');
-    expect(tiles(done)[0]).toBe('6 | books in Public Domain');
+    expect(tiles(done)[0]).toBe('6 | Moby Dick | –');
     expect(enabled(done)).toEqual(['Search', 'Recently added', 'My requests']);
   });
 
@@ -231,7 +244,7 @@ describe('libraries', () => {
     const done = open.replies[1];
     expect(select(done)).toBeUndefined();
     expect(status(done)).toContain('No libraries available.');
-    expect(tiles(done)).toEqual(['0 | books', '– | newest book', '– | no requests made']);
+    expect(tiles(done)).toEqual(['0 | – | –', 'books | newest book | no requests made']);
     expect(enabled(done)).toEqual(['My requests']);
   });
 
@@ -270,7 +283,7 @@ describe('libraries', () => {
       'panel:requests:2',
     ]);
     // The tiles still cover all libraries.
-    expect(tiles(picked)[0]).toBe('7 | books in all libraries');
+    expect(tiles(picked)[0]).toBe('7 | Staff Handbook | –');
 
     // A new /library starts over.
     const reopened = await openPanel(panel);
@@ -301,8 +314,7 @@ describe('buttons', () => {
 
       expect(click.replies.map((r) => r.kind)).toEqual(['update']);
       const screen = view(click.replies[0]);
-      expect(screen.embed.title).toBe(title);
-      expect(screen.embed.description).toBe('Coming soon.');
+      expect(screen.texts).toEqual([`## ${title}\nComing soon.`]);
       expect(screen.components).toEqual([
         expect.objectContaining({ label: '‹ Back to panel', custom_id: 'panel:home:2' }),
       ]);
@@ -314,7 +326,7 @@ describe('buttons', () => {
     const click = fakeButton({ customId: 'panel:home:2' });
     await panel.handle(click.interaction, { area: 'panel', action: 'home', args: ['2'] });
     expect(click.replies.map((r) => r.kind)).toEqual(['update', 'editReply']);
-    expect(view(click.replies[1]).embed.title).toBe('BookOrbit library');
+    expect(view(click.replies[1]).texts[0]).toContain('## BookOrbit library');
   });
 
   it('treats a customId it cannot read as an expired panel', async () => {
