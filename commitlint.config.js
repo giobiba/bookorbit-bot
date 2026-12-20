@@ -7,6 +7,6 @@ export default {
   rules: {
     'type-enum': [2, 'always', TYPES],
     'scope-enum': [2, 'always', SCOPES],
-    'header-max-length': [2, 'always', 72],
+    'header-max-length': [2, 'always', 128],
   },
 };

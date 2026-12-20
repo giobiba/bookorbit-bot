@@ -23,8 +23,8 @@ describe('checkPullRequest', () => {
   });
 
   it('lets Dependabot titles run past the length limit', async () => {
-    const title = 'build(deps): bump the minor-and-patch group across 1 directory with 5 updates';
-    expect(title.length).toBeGreaterThan(72);
+    const title = `build(deps): bump the minor-and-patch group across 1 directory with ${'5 updates, '.repeat(12)}5 updates`;
+    expect(title.length).toBeGreaterThan(128);
     const branch = 'dependabot/npm_and_yarn/minor-and-patch-80d95914b1';
     expect(await checkPullRequest({ title, branch, number: 73 })).toEqual([]);
     expect((await checkPullRequest({ ...GOOD, title, number: 73 })).join('\n')).toMatch(
@@ -55,13 +55,13 @@ describe('checkPullRequest', () => {
     });
   }
 
-  it('counts the " (#N)" GitHub adds against the 72-character header limit', async () => {
-    const title = `feat: ${'x'.repeat(72 - 'feat: '.length)}`; // exactly 72: fine as a commit
-    expect(title).toHaveLength(72);
+  it('counts the " (#N)" GitHub adds against the 128-character header limit', async () => {
+    const title = `feat: ${'x'.repeat(128 - 'feat: '.length)}`; // exactly 128: fine as a commit
+    expect(title).toHaveLength(128);
     const problems = await checkPullRequest({ ...GOOD, title, number: 123 });
-    expect(problems.join('\n')).toMatch(/header must not be longer than 65 characters.*\(#123\)/);
+    expect(problems.join('\n')).toMatch(/header must not be longer than 121 characters.*\(#123\)/);
 
-    const fits = `feat: ${'x'.repeat(65 - 'feat: '.length)}`;
+    const fits = `feat: ${'x'.repeat(121 - 'feat: '.length)}`;
     expect(await checkPullRequest({ ...GOOD, title: fits, number: 123 })).toEqual([]);
   });
 
