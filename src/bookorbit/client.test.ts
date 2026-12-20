@@ -348,6 +348,58 @@ describe('searchBooks', () => {
   });
 });
 
+describe('countBooks', () => {
+  it("reads the total of a one-book page, which counts every library the bot's account can open", async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': { body: { items: [], total: 1284 } } });
+    expect(await client.countBooks()).toBe(1284);
+    expect(sent[0].body).toMatchObject({ pagination: { page: 0, size: 1 } });
+  });
+
+  it('fails loudly when the answer has no total', async () => {
+    const { client } = clientFor({ 'POST /books/query': { body: { items: [] } } });
+    await expect(client.countBooks()).rejects.toThrow(BookOrbitResponseError);
+  });
+});
+
+describe('listRecentBooks', () => {
+  const card = (id: number, addedAt: string): Record<string, unknown> => ({
+    id,
+    libraryId: 1,
+    title: `Book ${id}`,
+    authors: ['A'],
+    addedAt,
+  });
+
+  it("reads BookOrbit's recently-added row, newest first, cut to the limit", async () => {
+    const { client, sent } = clientFor({
+      'GET /dashboard/scrollers/recently-added': {
+        body: {
+          books: [
+            card(1, '2026-12-01T00:00:00.000Z'),
+            card(2, '2026-12-03T00:00:00.000Z'),
+            card(3, '2026-12-02T00:00:00.000Z'),
+          ],
+          total: 3,
+        },
+      },
+    });
+    expect(await client.listRecentBooks(2)).toStrictEqual([
+      { id: 2, libraryId: 1, title: 'Book 2', authors: ['A'], addedAt: '2026-12-03T00:00:00.000Z' },
+      { id: 3, libraryId: 1, title: 'Book 3', authors: ['A'], addedAt: '2026-12-02T00:00:00.000Z' },
+    ]);
+    expect(sent[0].url).toBe('/api/v1/dashboard/scrollers/recently-added?limit=2');
+  });
+
+  it('gives an empty list when BookOrbit has no books, and fails loudly on a changed shape', async () => {
+    const empty = clientFor({ 'GET /dashboard/scrollers/recently-added': { body: { books: [], total: 0 } } });
+    expect(await empty.client.listRecentBooks(1)).toEqual([]);
+    const changed = clientFor({
+      'GET /dashboard/scrollers/recently-added': { body: { books: [{ id: 1 }] } },
+    });
+    await expect(changed.client.listRecentBooks(1)).rejects.toThrow(BookOrbitResponseError);
+  });
+});
+
 describe('getBook', () => {
   it('maps the book detail', async () => {
     const { client } = clientFor({ 'GET /books/7': { body: FRANKENSTEIN_DETAIL } });

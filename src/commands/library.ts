@@ -1,14 +1,13 @@
 // /library: opens the member's private panel. Everything else happens through its buttons,
-// selects and forms (decision log, #1). Panel: #2.
+// selects and forms (decision log, #1). The panel itself is in src/panel.
 import {
   type ChatInputCommandInteraction,
   InteractionContextType,
-  MessageFlags,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
   SlashCommandBuilder,
 } from 'discord.js';
 
-import type { SlashCommand } from './types.js';
+import type { AppContext, SlashCommand } from './types.js';
 
 export const libraryCommand: SlashCommand = {
   name: 'library',
@@ -19,12 +18,7 @@ export const libraryCommand: SlashCommand = {
       .setContexts(InteractionContextType.Guild)
       .toJSON();
   },
-  // Stand-in until the real panel (#2): shows that the bot receives /library and answers privately.
-  async execute(interaction: ChatInputCommandInteraction): Promise<void> {
-    await interaction.reply({
-      content:
-        '**BookOrbit library** (placeholder)\nThe bot got your `/library` command. Search, Recently added and My requests are coming soon.',
-      flags: MessageFlags.Ephemeral,
-    });
+  execute(interaction: ChatInputCommandInteraction, context: AppContext): Promise<void> {
+    return context.panel.open(interaction);
   },
 };
