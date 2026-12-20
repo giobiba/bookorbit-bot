@@ -18,15 +18,15 @@ beforeEach(() => {
 describe('describeAction', () => {
   it('names commands and the area and action of a customId, without its arguments', () => {
     expect(describeAction(fakeSlashCommand({ commandName: 'library' }).interaction)).toBe('/library');
-    expect(describeAction(fakeButton({ customId: 'panel:browse:2:secret' }).interaction)).toBe(
-      'panel:browse',
+    expect(describeAction(fakeButton({ customId: 'panel:search:2:secret' }).interaction)).toBe(
+      'panel:search',
     );
   });
 });
 
 describe('runInteraction', () => {
   it('logs one labelled line when the handler succeeds', async () => {
-    const click = fakeButton({ customId: 'panel:browse:2' });
+    const click = fakeButton({ customId: 'panel:search:2' });
     await runInteraction(click.interaction, () => Promise.resolve());
     expect(lines).toEqual([
       expect.objectContaining({
@@ -34,7 +34,7 @@ describe('runInteraction', () => {
         msg: 'interaction done',
         ok: true,
         ms: expect.any(Number) as number,
-        action: 'panel:browse',
+        action: 'panel:search',
         userId: FAKE_MEMBER.id,
         guildId: FAKE_GUILD_ID,
         interactionId: click.interaction.id,
@@ -54,7 +54,7 @@ describe('runInteraction', () => {
   });
 
   it('replies privately with the code and a ref for an expected failure, and logs a warning', async () => {
-    const click = fakeButton({ customId: 'panel:browse' });
+    const click = fakeButton({ customId: 'panel:search' });
     await runInteraction(click.interaction, () => Promise.reject(new UserFacingError('NOT-LINKED')));
     const log = lines[0] as { level: number; code: string; ref: string };
     expect(log).toMatchObject({ level: 40, msg: 'interaction refused', ok: false, code: 'NOT-LINKED' });
@@ -72,7 +72,7 @@ describe('runInteraction', () => {
   it('never shows an unexpected error to the member, only INTERNAL and a ref', async () => {
     // The error text holds an email on purpose, to check it is masked in the log.
     allowPatternMasking();
-    const click = fakeButton({ customId: 'panel:browse' });
+    const click = fakeButton({ customId: 'panel:search' });
     await runInteraction(click.interaction, () =>
       Promise.reject(new Error('SQLITE_CORRUPT at /data/bot.db for a@example.com')),
     );
@@ -125,7 +125,7 @@ describe('runInteraction', () => {
   });
 
   it('logs, and does not throw, when the error reply itself fails', async () => {
-    const click = fakeButton({ customId: 'panel:browse' });
+    const click = fakeButton({ customId: 'panel:search' });
     await click.interaction.reply('first');
     // A fake that rejects followUp, as Discord does once the interaction token has expired.
     Object.assign(click.interaction, { followUp: () => Promise.reject(new Error('Unknown interaction')) });

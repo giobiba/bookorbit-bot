@@ -27,7 +27,7 @@ function routeInteraction(interaction: Interaction): Promise<void> {
   return notImplementedAsync('routeInteraction for buttons, selects and forms (#2, #18)');
 }
 
-/** What was used, for the logs: "/library", or a customId's area and action such as "panel:browse". */
+/** What was used, for the logs: "/library", or a customId's area and action such as "panel:search". */
 export function describeAction(interaction: Interaction): string {
   if (interaction.isChatInputCommand() || interaction.isAutocomplete()) return `/${interaction.commandName}`;
   if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
