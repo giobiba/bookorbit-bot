@@ -23,7 +23,7 @@ export const libraryCommand: SlashCommand = {
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     await interaction.reply({
       content:
-        '**BookOrbit library** (placeholder)\nThe bot got your `/library` command. Search, Browse, Recently added, Request a book and My requests are coming soon.',
+        '**BookOrbit library** (placeholder)\nThe bot got your `/library` command. Search, Recently added and My requests are coming soon.',
       flags: MessageFlags.Ephemeral,
     });
   },

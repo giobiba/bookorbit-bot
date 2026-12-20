@@ -8,7 +8,7 @@ export interface LogContext {
   userId: string;
   /** Absent for a DM. */
   guildId?: string;
-  /** What was used, such as "/library" or "panel:browse". */
+  /** What was used, such as "/library" or "panel:search". */
   action: string;
 }
 
