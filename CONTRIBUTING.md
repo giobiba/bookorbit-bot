@@ -175,7 +175,8 @@ Every branch starts from an issue; open one first if there isn't one.
 ### Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`. The subject is imperative,
-starts lowercase and the whole header is at most 72 characters. The body, if any, explains why.
+starts lowercase and the whole header is at most 128 characters. That is the hard limit the checks enforce; aim for
+90 or fewer, so a title that runs a little long still passes. The body, if any, explains why.
 
 ```text
 feat(commands): add /library panel
