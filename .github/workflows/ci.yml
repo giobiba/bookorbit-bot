@@ -19,7 +19,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides whether the PR touches anything the checks below look at. It is a job and not a `paths-ignore` filter on
+  # purpose: a workflow skipped by a path filter never reports `verify`, and the ruleset would wait for it forever.
+  # A job skipped by `if` counts as passing, so docs-only PRs still merge. Pushes to main and manual runs always check.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Not code: markdown, docs/ (mockups, ADRs, their sources), the licence, IDE settings, issue and PR templates,
+      # dependabot.yml. Everything else, including Dockerfile, package files and other workflows, runs the checks.
+      # Root markdown is format-checked by prettier, but a push to main still runs everything, so it can't slip by.
+      - name: Look for code changes
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code=$(git diff --name-only "$BASE...$HEAD" | grep -Ev '(\.md$|^docs/|^LICENSE$|^\.idea/|^\.github/ISSUE_TEMPLATE/|^\.github/dependabot\.yml$)' || true)
+          echo "Files that need the checks:"
+          echo "${code:-none}"
+          if [ -n "$code" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+
   verify:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,6 +97,8 @@ jobs:
   # Builds the image (no push) and starts it with no settings: it must exit with code 1 and list the config
   # errors. Separate from `verify` so a Docker failure doesn't hide lint failures, and the reverse.
   docker:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
