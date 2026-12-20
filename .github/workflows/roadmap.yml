@@ -3,7 +3,9 @@
 # only the images and is outside the `main` ruleset, so no deploy key or bypass is needed. See scripts/roadmap.mjs.
 #
 # An issue event outside the graph (no phase milestone) only refreshes the issue text, for its "Unplanned" list.
-# Changing "blocked by" links fires no workflow event, so a daily run picks those up.
+# Changing "blocked by" links fires no workflow event (GitHub has no trigger for issue dependencies), so a run every
+# 15 minutes picks those up. Each run redraws from the live links and writes nothing when the result is unchanged,
+# so a run with no change costs a few API reads and no commits. Scheduled runs can lag a few minutes under load.
 name: Roadmap
 
 on:
@@ -13,7 +15,7 @@ on:
     branches: [main]
     paths: [scripts/roadmap.mjs, .github/workflows/roadmap.yml]
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
