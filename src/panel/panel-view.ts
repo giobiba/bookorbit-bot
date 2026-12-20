@@ -121,9 +121,9 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
     .addSeparatorComponents(roomySeparator());
   const status = statusLine(state, libraries);
   if (status !== undefined) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(status));
-  // The select and the buttons are two rows; a separator between them gives the select some room.
+  // The select and the buttons are two rows; an invisible separator between them gives the select some room.
   rows.forEach((row, i) => {
-    if (i > 0) container.addSeparatorComponents(roomySeparator());
+    if (i > 0) container.addSeparatorComponents(roomySeparator(false));
     container.addActionRowComponents(row);
   });
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
@@ -148,9 +148,9 @@ export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryCho
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
-/** A line with extra room above and below it. */
-function roomySeparator(): SeparatorBuilder {
-  return new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Large);
+/** Extra room between two parts of the panel, with a line in the middle unless `line` is false. */
+function roomySeparator(line = true): SeparatorBuilder {
+  return new SeparatorBuilder().setDivider(line).setSpacing(SeparatorSpacingSize.Large);
 }
 
 /** One tile: a headline and the small label under it. */
