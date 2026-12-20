@@ -11,6 +11,7 @@ services:
       args:
         # No default: pass it from .nvmrc so the image and CI can't drift apart.
         NODE_VERSION: ${NODE_VERSION:?run with NODE_VERSION=$(cat .nvmrc)}
+    # A bad .env makes the bot exit 1 and Docker restarts it with a growing delay: read why in `docker logs bookorbit-bot`.
     restart: unless-stopped
     init: true
     env_file:
@@ -18,6 +19,10 @@ services:
     environment:
       # Always on the volume, whatever .env says.
       DATABASE_PATH: /app/data/bookorbit-bot.sqlite
+    # To read secrets from files (DISCORD_BOT_TOKEN_FILE=/run/secrets/discord_token in .env), define a top-level
+    # `secrets:` entry per file and list it here. Nothing is mounted at /run/secrets until you do.
+    # secrets:
+    #   - discord_token
     volumes:
       - data:/app/data
     networks:
