@@ -47,7 +47,7 @@ export const MAX_LIBRARIES = 24;
 const COLOR = 0xe67e22;
 const RED_LINE = '\u001b[31m';
 const RESET = '\u001b[0m';
-const MAX_TITLE_LENGTH = 40;
+const MAX_TITLE_LENGTH = 22;
 const MAX_LIBRARY_NAME_LENGTH = 80;
 
 export function encodeChoice(choice: LibraryChoice): string {
@@ -75,7 +75,7 @@ export function panelMessage(state: PanelState, choice: LibraryChoice): BaseMess
     .setColor(COLOR)
     .setTitle('BookOrbit library')
     .setDescription('Find a book, or ask the admins to add one.')
-    .addFields(...tileFields(state), statusField(state, libraries));
+    .addFields(...tileFields(state), ...statusFields(state, libraries));
 
   const enabled = state.kind !== 'failed' && !loadingWithoutNumbers;
   const noLibraries = tiles !== undefined && libraries.length === 0;
@@ -147,23 +147,20 @@ function tileFields(state: PanelState): APIEmbedField[] {
 }
 
 /** The line under the tiles: BookOrbit's state, the only library's name, or a note that there is none. */
-function statusField(state: PanelState, libraries: readonly PanelLibrary[]): APIEmbedField {
-  const blank = '\u200b';
-  if (state.kind === 'loading') return { name: blank, value: 'Waiting for BookOrbit to respond…' };
+function statusFields(state: PanelState, libraries: readonly PanelLibrary[]): APIEmbedField[] {
+  const line = statusLine(state, libraries);
+  return line === undefined ? [] : [{ name: '\u200b', value: line }];
+}
+
+function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): string | undefined {
+  if (state.kind === 'loading') return 'Waiting for BookOrbit to respond…';
   if (state.kind === 'failed') {
-    return {
-      name: blank,
-      value: `\`\`\`ansi\n${RED_LINE}Could not fetch BookOrbit. Retry with 🔄.${RESET}\n\`\`\``,
-    };
+    return `\`\`\`ansi\n${RED_LINE}Could not fetch BookOrbit. Retry with 🔄.${RESET}\n\`\`\``;
   }
-  if (libraries.length === 0) {
-    return {
-      name: blank,
-      value: 'No libraries available. Ask an admin to give the bot access to a library.',
-    };
-  }
-  if (libraries.length === 1) return { name: blank, value: `Library: ${libraries[0].name}` };
-  return { name: blank, value: blank };
+  if (libraries.length === 0)
+    return 'No libraries available. Ask an admin to give the bot access to a library.';
+  if (libraries.length === 1) return `Library: ${libraries[0].name}`;
+  return undefined;
 }
 
 function tile(headline: string, label: string): APIEmbedField {

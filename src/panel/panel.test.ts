@@ -33,7 +33,7 @@ function tiles(reply: RecordedReply): string[] {
 }
 
 function status(reply: RecordedReply): string {
-  return (view(reply).embed.fields ?? [])[3].value;
+  return (view(reply).embed.fields ?? [])[3]?.value ?? '';
 }
 
 function control(reply: RecordedReply, label: string): Component {
@@ -88,7 +88,7 @@ describe('opening the panel', () => {
     const done = open.replies[1];
     expect(tiles(done)).toEqual([
       '7 | books in all libraries',
-      `Moby Dick; Or, The Whale | newest book · <t:${Date.parse('2026-12-18T12:00:00Z') / 1000}:R>`,
+      `Moby Dick; Or, The Wha… | newest book · <t:${Date.parse('2026-12-18T12:00:00Z') / 1000}:R>`,
       '– | no requests made',
     ]);
     expect(view(done).embed.title).toBe('BookOrbit library');
