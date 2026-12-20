@@ -22,7 +22,7 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
 .sn{font-size:20px;font-weight:700;color:#f2f3f5}.sl{font-size:12px;color:#b5bac1}
 </style>
 </helmet>
-<div style="width: 680px; height: 1180px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="width: 680px; height: 900px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
   <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>books</div>
 
   <div class="note">1 · The only command members need</div>
@@ -42,19 +42,17 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
       <div style="background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #e07a2e; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
         <div>
           <div style="font-size: 18px; font-weight: 700; color: #f2f3f5">BookOrbit library</div>
-          <div style="font-size: 14px; color: #b5bac1">Find a book, browse, or ask the admins to add one.</div>
+          <div style="font-size: 14px; color: #b5bac1">Find a book, or ask the admins to add one.</div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-          <div class="st"><span class="sn">1,284</span><span class="sl">books</span></div>
-          <div class="st"><span class="sn">12</span><span class="sl">added this week</span></div>
-          <div class="st"><span class="sn">2</span><span class="sl">your open requests</span></div>
+          <div class="st"><span class="sn">1,284</span><span class="sl">books in all libraries</span></div>
+          <div class="st"><span class="sn" style="font-size: 16px; line-height: 28px">Dune</span><span class="sl">newest book · 2 days ago</span></div>
+          <div class="st"><span class="sn">2 open</span><span class="sl">your requests · 1 closed</span></div>
         </div>
         <div class="sel"><span>Library: All libraries</span><span aria-hidden="true">⌄</span></div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px">
           <button class="btn p">Search</button>
-          <button class="btn s">Browse</button>
           <button class="btn s">Recently added</button>
-          <button class="btn s">Request a book</button>
           <button class="btn s">My requests</button>
         </div>
       </div>
@@ -62,31 +60,18 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
     </div>
   </div>
 
-  <div class="note">3 · Search opens a one-field form</div>
-  <form style="align-self: center; width: 460px; background: #1a1b1e; border-radius: 10px; padding: 3px">
-    <div style="background: #313338; border-radius: 8px; display: flex; flex-direction: column">
-      <div style="padding: 16px 18px 6px; font-size: 18px; font-weight: 700; color: #f2f3f5">Search the library</div>
-      <div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 18px 16px">
-        <label for="q" style="font-size: 14px; font-weight: 600; color: #f2f3f5">Title, author or ISBN</label>
-        <input id="q" value="dune" style="font: 400 15px Inter, sans-serif; background: #1e1f22; border: 1px solid #1e1f22; border-radius: 6px; padding: 10px 12px; color: #dbdee1">
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; background: #2b2d31; border-radius: 0 0 8px 8px">
-        <button type="button" class="btn" style="background: transparent">Cancel</button>
-        <button type="button" class="btn p">Search</button>
-      </div>
-    </div>
-  </form>
-
   <div class="note">How it maps to Discord</div>
   <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
     <div>One slash command with no options. Everything after it is buttons, selects and modals.</div>
-    <div>Each button edits the same private message in place (Search results, Browse pages, a book card), with a “Back to panel” button.</div>
+    <div>Each button edits the same private message in place (the Search and browse list, a book card, My requests), with a “Back to panel” button.</div>
+    <div>The tiles are an embed's inline fields: read-only, side by side. The three buttons are the way in. “Request a book” is a button on the My requests screen.</div>
+    <div>The tiles always cover all libraries. The library select only filters Search and Recently added.</div>
     <div>Private messages disappear when Discord reloads; running /library again brings the panel back.</div>
-    <div>The library select is there in case libraries end up mattering; it can be dropped.</div>
+    <div>The select holds at most 24 libraries. It is hidden when there is only one, and Search and Recently added are disabled when there are none.</div>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1180}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":900}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
