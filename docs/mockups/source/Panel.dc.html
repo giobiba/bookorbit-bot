@@ -84,7 +84,7 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
     <div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="btn p" style="opacity: .45">Search</button><button class="btn s" style="opacity: .45">Recently added</button><button class="btn s" style="opacity: .45">My requests</button><button class="btn s" aria-label="Try again">🔄</button></div>
   </div>
 
-  <div class="note">5 · Exactly one library: no select</div>
+  <div class="note">5 · Exactly one library: its name instead of the select</div>
   <div style="margin-left: 52px; background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #e07a2e; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
     <div>
       <div style="font-size: 18px; font-weight: 700; color: #f2f3f5">BookOrbit library</div>
@@ -92,6 +92,7 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
     </div>
     <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><div class="st"><span class="sn" style="">412</span><span class="sl">books in Fiction</span></div><div class="st"><span class="sn" style="">Dune</span><span class="sl">newest book · 2 days ago</span></div><div class="st"><span class="sn" style="">2 open</span><span class="sl">your requests · 1 closed</span></div></div>
     
+    <div style="font-size: 14px; color: #b5bac1">Library: Fiction</div>
     <div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="btn p">Search</button><button class="btn s">Recently added</button><button class="btn s">My requests</button></div>
   </div>
 
@@ -123,7 +124,7 @@ a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
     <div>The tiles are an embed's inline fields: read-only, side by side. The three buttons are the way in. “Request a book” is a button on the My requests screen.</div>
     <div>The tiles always cover all libraries. The library select only filters Search and Recently added.</div>
     <div>Private messages disappear when Discord reloads; running /library again brings the panel back.</div>
-    <div>Tile numbers are reused for 60 seconds, then shown while they refresh. If the refresh fails, the panel is as in 4. 🔄 goes back to 3, and if that fails too, back to 4; it appears only after a failed load. The select holds at most 24 libraries. It is hidden when there is only one, and Search and Recently added are disabled when there are none.</div>
+    <div>Tile numbers are reused for 60 seconds, then shown while they refresh. If the refresh fails, the panel is as in 4. 🔄 goes back to 3, and if that fails too, back to 4; it appears only after a failed load. The select holds at most 24 libraries. It is replaced by the library’s name as plain text when there is only one, and Search and Recently added are disabled when there are none.</div>
   </div>
 </div>
 </x-dc>
