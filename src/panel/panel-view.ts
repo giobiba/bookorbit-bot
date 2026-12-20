@@ -121,7 +121,11 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
     .addSeparatorComponents(roomySeparator());
   const status = statusLine(state, libraries);
   if (status !== undefined) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(status));
-  container.addActionRowComponents(...rows);
+  // The select and the buttons are two rows; a separator between them gives the select some room.
+  rows.forEach((row, i) => {
+    if (i > 0) container.addSeparatorComponents(roomySeparator());
+    container.addActionRowComponents(row);
+  });
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
