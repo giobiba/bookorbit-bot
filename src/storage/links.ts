@@ -38,6 +38,13 @@ function toLink(row: Row | undefined): AccountLink | undefined {
   };
 }
 
+// SQLITE_CONSTRAINT_UNIQUE. The only unique column the upsert can hit is bookorbit_user_id.
+const SQLITE_CONSTRAINT_UNIQUE = 2067;
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Error && (error as { errcode?: number }).errcode === SQLITE_CONSTRAINT_UNIQUE;
+}
+
 export function createLinkRepository(db: DatabaseSync): LinkRepository {
   const upsert = db.prepare(
     `INSERT INTO account_links (discord_user_id, bookorbit_user_id, linked_at) VALUES (?, ?, ?)
@@ -52,10 +59,7 @@ export function createLinkRepository(db: DatabaseSync): LinkRepository {
       try {
         upsert.run(discordUserId, bookorbitUserId, now);
       } catch (error) {
-        if (
-          error instanceof Error &&
-          /UNIQUE constraint failed: account_links\.bookorbit_user_id/.test(error.message)
-        ) {
+        if (isUniqueViolation(error)) {
           throw new LinkConflictError(bookorbitUserId);
         }
         throw error;
