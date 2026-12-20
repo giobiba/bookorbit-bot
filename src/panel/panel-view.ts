@@ -148,9 +148,11 @@ export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryCho
   return { flags: MessageFlags.IsComponentsV2, components: [container] };
 }
 
-/** Extra room between two parts of the panel, with a line in the middle unless `line` is false. */
+/** Room between two parts of the panel: large with a line in the middle, or just small spacing without one. */
 function roomySeparator(line = true): SeparatorBuilder {
-  return new SeparatorBuilder().setDivider(line).setSpacing(SeparatorSpacingSize.Large);
+  return new SeparatorBuilder()
+    .setDivider(line)
+    .setSpacing(line ? SeparatorSpacingSize.Large : SeparatorSpacingSize.Small);
 }
 
 /** One tile: a headline and the small label under it. */
