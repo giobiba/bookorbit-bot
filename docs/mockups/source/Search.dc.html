@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search the library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}.off{opacity:.45}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+.sel{display:flex;justify-content:space-between;align-items:center;background:#1e1f22;border-radius:6px;padding:9px 12px;color:#b5bac1;font-size:14px}
+.card{background:#2b2d31;border:1px solid #3f4147;border-left:4px solid #e07a2e;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h{font-size:18px;font-weight:700;color:#f2f3f5}.sub{font-size:14px;color:#b5bac1}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.bk{display:flex;gap:12px;align-items:center}.cv{width:36px;height:52px;border-radius:3px;flex:none}
+.t{color:#f2f3f5;font-weight:600}.m{color:#b5bac1;font-size:13px}
+.chip{font:600 11px Inter,sans-serif;border-radius:4px;padding:2px 8px;color:#fff}
+.sep{height:1px;background:#3f4147}
+.tile{display:flex;flex-direction:column;gap:2px;background:#1e1f22;border-radius:6px;padding:10px 12px}
+</style>
+</helmet>
+<div style="width: 680px; height: 2060px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>books</div>
+
+  <div class="note">1 · The Search button opens the list of all books (no query)</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:06</span></div>
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="h">All books</span><span class="sub">1,284 books · page 1 of 257</span></div>
+        <div class="sub">Library: All libraries</div>
+        <div style="display: flex; flex-direction: column; gap: 10px"><div><div class="bk"><div class="cv" style="background: #c08a3e"></div><div><div class="t">1. Dune</div><div class="m">Frank Herbert · 1965 · EPUB, Audiobook</div></div></div></div><div><div class="bk"><div class="cv" style="background: #4f78b4"></div><div><div class="t">2. The Left Hand of Darkness</div><div class="m">Ursula K. Le Guin · 1969 · EPUB</div></div></div></div><div><div class="bk"><div class="cv" style="background: #7d4f9a"></div><div><div class="t">3. Foundation</div><div class="m">Isaac Asimov · 1951 · EPUB, PDF</div></div></div></div><div><div class="bk"><div class="cv" style="background: #3f8a5f"></div><div><div class="t">4. Neuromancer</div><div class="m">William Gibson · 1984 · Audiobook</div></div></div></div><div><div class="bk"><div class="cv" style="background: #a94b45"></div><div><div class="t">5. Fahrenheit 451</div><div class="m">Ray Bradbury · 1953 · EPUB</div></div></div></div></div>
+        <div class="sep"></div>
+        <div class="sel"><span>Genre or tag: Any</span><span aria-hidden="true">⌄</span></div>
+        <div class="sel"><span>Sort: Title</span><span aria-hidden="true">⌄</span></div>
+        <div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div>
+        <div class="row"><button class="btn s off">‹ Prev</button><button class="btn s off">1 / 257</button><button class="btn s">Next ›</button><button class="btn p">Search…</button><button class="btn s">‹ Back to panel</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">2 · “Search…” asks for a title, author or ISBN</div>
+  <form style="align-self: center; width: 460px; background: #1a1b1e; border-radius: 10px; padding: 3px">
+    <div style="background: #313338; border-radius: 8px; display: flex; flex-direction: column">
+      <div style="padding: 16px 18px 6px; font-size: 18px; font-weight: 700; color: #f2f3f5">Search the library</div>
+      <div style="display: flex; flex-direction: column; gap: 6px; padding: 8px 18px 16px">
+        <label style="font-size: 14px; font-weight: 600; color: #f2f3f5">Title, author or ISBN</label>
+        <input value="dune" style="font: 400 15px Inter, sans-serif; background: #1e1f22; border: 1px solid #1e1f22; border-radius: 6px; padding: 10px 12px; color: #dbdee1">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; background: #2b2d31; border-radius: 0 0 8px 8px">
+        <button type="button" class="btn" style="background: transparent">Cancel</button>
+        <button type="button" class="btn p">Search</button>
+      </div>
+    </div>
+  </form>
+  <div class="note">3 · The same message now shows the matches</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:07</span></div>
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="h">4 results for “dune”</span><span class="sub">Library: Fiction</span></div>
+        <div style="display: flex; flex-direction: column; gap: 10px"><div><div class="bk"><div class="cv" style="background: #c08a3e"></div><div><div class="t">1. Dune</div><div class="m">Frank Herbert · 1965 · EPUB, Audiobook</div></div></div></div><div><div class="bk"><div class="cv" style="background: #4f78b4"></div><div><div class="t">2. Dune Messiah</div><div class="m">Frank Herbert · 1969 · EPUB</div></div></div></div><div><div class="bk"><div class="cv" style="background: #7d4f9a"></div><div><div class="t">3. Children of Dune</div><div class="m">Frank Herbert · 1976 · EPUB</div></div></div></div><div><div class="bk"><div class="cv" style="background: #3f8a5f"></div><div><div class="t">4. Dune: The Graphic Novel, Book 1</div><div class="m">Brian Herbert · 2020 · PDF</div></div></div></div></div>
+        <div class="sep"></div>
+        <div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div>
+        <div class="row"><button class="btn s off">‹ Prev</button><button class="btn s off">1 / 1</button><button class="btn s off">Next ›</button><button class="btn p">Search…</button><button class="btn s">Clear search</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">4 · When nothing matches</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:08</span></div>
+      <div class="card">
+        <div class="h">No results for “dunee”</div>
+        <div class="sub">Check the spelling, try fewer words, or search another library. Can’t find it? You can ask the admins to add it.</div>
+        <div class="row"><button class="btn p">Search…</button><button class="btn s">Request a book</button><button class="btn s">‹ Back to panel</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>Search opens the list at once with an empty query; “Search…” opens a one-field form and the results replace the list in the same message.</div>
+    <div>The library chosen on the panel filters the list and the search. Genre/tag and sort selects sit above the list. Each select takes a whole row, so the list uses 4 of Discord’s 5 rows (2 filter selects, the book select, the buttons).</div>
+    <div>Prev / Next edit the same message in place; the page number is a disabled button used as a label. Picking a book opens its book card.</div>
+    <div>The empty-results screen offers “Request a book”, which opens the request form.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":2060}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

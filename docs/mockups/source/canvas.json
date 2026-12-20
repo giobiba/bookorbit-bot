@@ -58,6 +58,27 @@
    "w": 680,
    "h": 1180,
    "title": "6 · Remove with confirm and undo"
+  },
+  "Search.dc.html": {
+   "x": 0,
+   "y": 2760,
+   "w": 680,
+   "h": 2060,
+   "title": "7 · Search the library (Search button)"
+  },
+  "RecentlyAdded.dc.html": {
+   "x": 760,
+   "y": 2760,
+   "w": 680,
+   "h": 880,
+   "title": "8 · Recently added"
+  },
+  "MyRequests.dc.html": {
+   "x": 1520,
+   "y": 2760,
+   "w": 680,
+   "h": 1290,
+   "title": "9 · My requests"
   }
  },
  "order": [
@@ -67,7 +88,10 @@
   "Request.dc.html",
   "Approve.dc.html",
   "Edit.dc.html",
-  "Remove.dc.html"
+  "Remove.dc.html",
+  "Search.dc.html",
+  "RecentlyAdded.dc.html",
+  "MyRequests.dc.html"
  ],
  "notes": {
   "t1": {

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My requests</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.p{background:#5865f2}.s{background:#4e5058}.off{opacity:.45}
+.note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
+.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
+.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
+.sel{display:flex;justify-content:space-between;align-items:center;background:#1e1f22;border-radius:6px;padding:9px 12px;color:#b5bac1;font-size:14px}
+.card{background:#2b2d31;border:1px solid #3f4147;border-left:4px solid #e07a2e;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h{font-size:18px;font-weight:700;color:#f2f3f5}.sub{font-size:14px;color:#b5bac1}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.bk{display:flex;gap:12px;align-items:center}.cv{width:36px;height:52px;border-radius:3px;flex:none}
+.t{color:#f2f3f5;font-weight:600}.m{color:#b5bac1;font-size:13px}
+.chip{font:600 11px Inter,sans-serif;border-radius:4px;padding:2px 8px;color:#fff}
+.sep{height:1px;background:#3f4147}
+.tile{display:flex;flex-direction:column;gap:2px;background:#1e1f22;border-radius:6px;padding:10px 12px}
+</style>
+</helmet>
+<div style="width: 680px; height: 1290px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>books</div>
+
+  <div class="note">1 · My requests: open requests and recently closed ones</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:12</span></div>
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="h">My requests</span><span class="sub">2 open · 2 closed in the last 30 days</span></div>
+        <div style="display: flex; flex-direction: column; gap: 12px"><div class="bk" style="justify-content: space-between"><div><div class="t">Project Hail Mary</div><div class="m">Andy Weir · Ebook · #42 · today</div></div><span class="chip" style="background: #f0b232">Pending</span></div><div class="bk" style="justify-content: space-between"><div><div class="t">Piranesi</div><div class="m">Susanna Clarke · Ebook · #39 · 2 days ago</div></div><span class="chip" style="background: #f0b232">Pending</span></div><div class="bk" style="justify-content: space-between"><div><div class="t">Children of Time</div><div class="m">Adrian Tchaikovsky · Audiobook · #35 · 5 days ago</div></div><span class="chip" style="background: #1f7a3f">Approved</span></div><div class="bk" style="justify-content: space-between"><div><div class="t">The Silmarillion</div><div class="m">J. R. R. Tolkien · Ebook · #31 · 8 days ago</div></div><span class="chip" style="background: #c62828">Rejected</span></div></div>
+        <div class="sep"></div>
+        <div class="sel"><span>Cancel a pending request…</span><span aria-hidden="true">⌄</span></div>
+        <div class="row"><button class="btn p">Request a book</button><button class="btn s">‹ Back to panel</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">2 · Before there is anything to show</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:13</span></div>
+      <div class="card">
+        <div class="h">My requests</div>
+        <div class="sub">You have no requests yet. Ask the admins to add a book that is not in the library.</div>
+        <div class="row"><button class="btn p">Request a book</button><button class="btn s">‹ Back to panel</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">3 · Cancelling a pending request asks first</div>
+  <div style="display: flex; gap: 12px">
+    <div class="av" style="background: #e07a2e">BO</div>
+    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:14</span></div>
+      <div class="card">
+        <div class="h">Cancel request #42?</div>
+        <div class="sub">Project Hail Mary by Andy Weir. The admins will no longer see it.</div>
+        <div class="row"><button class="btn" style="background: #c62828">Cancel request</button><button class="btn s">Keep it</button></div>
+      </div>
+      <div style="font-size: 12px; color: #949ba4">Only you can see this · <a href="#">Dismiss message</a></div>
+    </div>
+  </div>
+  <div class="note">4 · “Request a book” opens the request form</div>
+  <div style="font-size: 13px; color: #b5bac1">The form and its confirmation are in <b>04-request-a-book.png</b>; its “My requests” button returns here.</div>
+  <div class="note">How it maps to Discord</div>
+  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
+    <div>Requests live in BookOrbit’s own request queue; this screen lists the ones filed for the member’s linked account, newest first.</div>
+    <div>Closed means approved or rejected; they stay listed for 30 days. Only pending requests can be cancelled.</div>
+    <div>Until the account is linked (#11) the screen shows the empty state.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1290}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
