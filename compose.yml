@@ -1,0 +1,48 @@
+# Runs the bot next to BookOrbit, on BookOrbit's own compose network. Start it with:
+#   NODE_VERSION=$(cat .nvmrc) docker compose up -d --build
+# BookOrbit must be running first: its network, bookorbit_default, is created by its own compose project.
+name: bookorbit-bot
+
+services:
+  bot:
+    container_name: bookorbit-bot
+    build:
+      context: .
+      args:
+        # No default: pass it from .nvmrc so the image and CI can't drift apart.
+        NODE_VERSION: ${NODE_VERSION:?run with NODE_VERSION=$(cat .nvmrc)}
+    # A bad .env makes the bot exit 1 and Docker restarts it with a growing delay: read why in `docker logs bookorbit-bot`.
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      # Always on the volume, whatever .env says.
+      DATABASE_PATH: /app/data/bookorbit-bot.sqlite
+    # To read secrets from files (DISCORD_BOT_TOKEN_FILE=/run/secrets/discord_token in .env), define a top-level
+    # `secrets:` entry per file and list it here. Nothing is mounted at /run/secrets until you do.
+    # secrets:
+    #   - discord_token
+    volumes:
+      - data:/app/data
+    networks:
+      - bookorbit
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '5' }
+
+networks:
+  bookorbit:
+    name: bookorbit_default
+    external: true
+
+volumes:
+  data:
+    name: bookorbit-bot-data
