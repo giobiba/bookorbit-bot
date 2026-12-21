@@ -245,6 +245,10 @@ const HEADLINE_STYLE = { prefix: '### ', px: BASE_PX * 1.25, bold: true, spaceSc
 const LABEL_STYLE = { prefix: '-# ', px: BASE_PX * 0.8, bold: false, spaceScale: 1.18 };
 type LineStyle = typeof HEADLINE_STYLE;
 
+// Nudges (in pixels) of where each label starts, found by eye in Discord: one space left for the newest
+// book's label, one space right for the requests label.
+const LABEL_SHIFT_PX = [0, -0.5 * BASE_PX * 0.8 * 1.18, 0.5 * BASE_PX * 0.8 * 1.18] as const;
+
 /** Spaces of each width as a fraction of the font size, widest first. */
 const SPACES: readonly (readonly [string, number])[] = [
   ['\u2003', 1],
@@ -295,12 +299,14 @@ function gap(gapPx: number, style: LineStyle): string {
   return out;
 }
 
-function tileLine(cells: string[], style: LineStyle): string {
+function tileLine(cells: string[], style: LineStyle, shift: readonly number[] = [0, 0, 0]): string {
   const fitted = cells.map((cell, i) => fit(cell, style, i));
   const text = fitted
     .map((cell, i) => {
       const shown = style.bold ? `**${cell}**` : cell;
-      return i === fitted.length - 1 ? shown : shown + gap(COLUMNS_PX[i] - textPx(cell, style), style);
+      return i === fitted.length - 1
+        ? shown
+        : shown + gap(COLUMNS_PX[i] - textPx(cell, style) + shift[i + 1] - shift[i], style);
     })
     .join('');
   return style.prefix + text;
@@ -316,6 +322,7 @@ function tileLines(tiles: [TileText, TileText, TileText]): string {
     tileLine(
       tiles.map((t) => t.label),
       LABEL_STYLE,
+      LABEL_SHIFT_PX,
     ),
   ].join('\n');
 }
