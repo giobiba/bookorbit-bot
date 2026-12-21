@@ -245,9 +245,9 @@ const HEADLINE_STYLE = { prefix: '### ', px: BASE_PX * 1.25, bold: true, spaceSc
 const LABEL_STYLE = { prefix: '-# ', px: BASE_PX * 0.8, bold: false, spaceScale: 1.18 };
 type LineStyle = typeof HEADLINE_STYLE;
 
-// Nudges (in pixels) of where each label starts, found by eye in Discord: one space left for the newest
-// book's label, one space right for the requests label.
-const LABEL_SHIFT_PX = [0, -0.5 * BASE_PX * 0.8 * 1.18, 0.5 * BASE_PX * 0.8 * 1.18] as const;
+// Nudges (in pixels) of where each label starts, found by eye in Discord: the requests label sits one space
+// further left.
+const LABEL_SHIFT_PX = [0, 0, -0.5 * BASE_PX * 0.8 * 1.18] as const;
 
 /** Spaces of each width as a fraction of the font size, widest first. */
 const SPACES: readonly (readonly [string, number])[] = [
