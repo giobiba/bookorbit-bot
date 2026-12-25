@@ -15,6 +15,7 @@ import type {
   BookUpdate,
   Library,
   NewBookRequest,
+  RecentBook,
   SearchOptions,
   User,
   UserLibrary,
@@ -37,6 +38,9 @@ export interface FakeBookOrbitData {
   botUserId: number;
 }
 
+/** When a book counts as added if `addedAt` has no entry for it. */
+export const DEFAULT_ADDED_AT = '2026-01-01T00:00:00.000Z';
+
 type Method = keyof BookOrbitApi;
 
 export class FakeBookOrbit implements BookOrbitApi {
@@ -45,6 +49,8 @@ export class FakeBookOrbit implements BookOrbitApi {
   readonly users: FakeUser[];
   readonly requests: BookRequest[];
   botUserId: number;
+  /** When each book was added, by book id, as an ISO timestamp. Books without an entry use DEFAULT_ADDED_AT. */
+  readonly addedAt = new Map<number, string>();
   /** Every call in order, such as `deleteBook 3`, for tests that check what was (not) sent. */
   readonly calls: string[] = [];
   readonly #failures = new Map<Method, Error>();
@@ -106,6 +112,23 @@ export class FakeBookOrbit implements BookOrbitApi {
         .sort((a, b) => a.title.localeCompare(b.title))
         .slice(0, SEARCH_PAGE_SIZE);
     });
+  }
+
+  countBooks(): Promise<number> {
+    return this.#run('countBooks', [], () => this.#visibleBooks().length);
+  }
+
+  listRecentBooks(limit: number): Promise<RecentBook[]> {
+    return this.#run('listRecentBooks', [limit], () =>
+      this.#visibleBooks()
+        .map((b) => ({ ...b, addedAt: this.addedAt.get(b.id) ?? DEFAULT_ADDED_AT }))
+        // Newest first; books added at the same moment: the later id first, like a newer row.
+        .sort((a, b) => {
+          const newer = Date.parse(b.addedAt) - Date.parse(a.addedAt);
+          return newer === 0 ? b.id - a.id : newer;
+        })
+        .slice(0, limit),
+    );
   }
 
   getBook(bookId: number): Promise<Book> {
@@ -184,6 +207,12 @@ export class FakeBookOrbit implements BookOrbitApi {
     const bot = this.#user(this.botUserId);
     if (bot.isSuperuser) return this.libraries;
     return this.libraries.filter((l) => bot.libraryAccess.some((a) => a.libraryId === l.id));
+  }
+
+  /** Books in libraries the bot's own account can open. */
+  #visibleBooks(): Book[] {
+    const visible = new Set(this.#botLibraries().map((l) => l.id));
+    return this.books.filter((b) => visible.has(b.libraryId));
   }
 
   #book(id: number): Book {

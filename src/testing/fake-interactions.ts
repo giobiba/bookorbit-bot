@@ -204,10 +204,21 @@ export function fakeSlashCommand(options: SlashCommandOptions): Fake<ChatInputCo
 
 export interface ComponentOptions extends BaseOptions {
   customId: string;
+  /** The id of the slash command whose reply holds the clicked control; its own message when left out. */
+  commandId?: string;
+}
+
+/** What handlers read from the message a button or select sits on. */
+function fakeMessage({ commandId }: ComponentOptions): Record<string, unknown> {
+  const id = `message-${commandId ?? String(nextInteractionId++)}`;
+  return { id, interactionMetadata: commandId === undefined ? null : { id: commandId } };
 }
 
 export function fakeButton(options: ComponentOptions): Fake<ButtonInteraction> {
-  const { base, replies } = fakeInteraction('button', options, { customId: options.customId });
+  const { base, replies } = fakeInteraction('button', options, {
+    customId: options.customId,
+    message: fakeMessage(options),
+  });
   return { interaction: base as unknown as ButtonInteraction, replies };
 }
 
@@ -219,6 +230,7 @@ export function fakeSelect(options: SelectOptions): Fake<StringSelectMenuInterac
   const { base, replies } = fakeInteraction('select', options, {
     customId: options.customId,
     values: options.values,
+    message: fakeMessage(options),
   });
   return { interaction: base as unknown as StringSelectMenuInteraction, replies };
 }

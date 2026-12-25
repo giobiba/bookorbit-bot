@@ -91,6 +91,21 @@ describe('reading books', () => {
   });
 });
 
+describe('counting and recent books', () => {
+  it('countBooks counts the seeded books', async () => {
+    expect(await client.countBooks()).toBeGreaterThanOrEqual(6);
+  });
+
+  it('listRecentBooks gives the newest books first, cut to the limit', async () => {
+    const recent = await client.listRecentBooks(3);
+    expect(recent).toHaveLength(3);
+    const times = recent.map((b) => Date.parse(b.addedAt));
+    expect(times.every((t) => !Number.isNaN(t))).toBe(true);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(await client.listRecentBooks(1)).toHaveLength(1);
+  });
+});
+
 describe('changing books', () => {
   const created: number[] = [];
 

@@ -24,6 +24,7 @@ import type {
   BookUpdate,
   Library,
   NewBookRequest,
+  RecentBook,
   SearchOptions,
   User,
   UserLibrary,
@@ -82,6 +83,9 @@ const bookCardSchema = z.object({
   authors: z.array(z.string()),
 });
 const booksPageSchema = z.object({ items: z.array(bookCardSchema), total: z.number() });
+const recentBooksSchema = z.object({
+  books: z.array(bookCardSchema.extend({ libraryId: z.number(), addedAt: z.string() })),
+});
 const bookDetailSchema = z.object({
   id: z.number(),
   libraryId: z.number(),
@@ -210,6 +214,23 @@ export class BookOrbitClient implements BookOrbitApi {
       if (books.length >= SEARCH_PAGE_SIZE || done) break;
     }
     return books.slice(0, SEARCH_PAGE_SIZE);
+  }
+
+  async countBooks(): Promise<number> {
+    // A one-book page: only its `total` is used, which counts every library the bot can open.
+    const page = await this.#send('POST', '/books/query', booksPageSchema, { body: searchBody('', 1) });
+    return page.total;
+  }
+
+  async listRecentBooks(limit: number): Promise<RecentBook[]> {
+    const row = await this.#get('/dashboard/scrollers/recently-added', recentBooksSchema, {
+      query: { limit },
+    });
+    // `limit` is a request, not a promise: cut to it and keep the newest first.
+    return row.books
+      .map((card) => ({ ...toBook(card, card.libraryId), addedAt: card.addedAt }))
+      .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt))
+      .slice(0, limit);
   }
 
   async getBook(bookId: number): Promise<Book> {

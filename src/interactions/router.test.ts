@@ -1,13 +1,20 @@
 import type { Interaction } from 'discord.js';
 import { MessageFlags } from 'discord.js';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { ReadOnlyModeError } from '../bookorbit/safety.js';
 import { UserFacingError } from '../shared/user-errors.js';
-import { FAKE_GUILD_ID, FAKE_MEMBER, fakeButton, fakeSlashCommand } from '../testing/fake-interactions.js';
+import {
+  FAKE_GUILD_ID,
+  FAKE_MEMBER,
+  fakeButton,
+  fakeModalSubmit,
+  fakeSelect,
+  fakeSlashCommand,
+} from '../testing/fake-interactions.js';
 import type { LogLine } from '../testing/log-capture.js';
 import { allowPatternMasking, captureLogs } from '../testing/log-capture.js';
-import { describeAction, runInteraction } from './router.js';
+import { createInteractionHandler, describeAction, runInteraction } from './router.js';
 
 let lines: LogLine[] = [];
 
@@ -133,5 +140,62 @@ describe('runInteraction', () => {
       runInteraction(click.interaction, () => Promise.reject(new Error('boom'))),
     ).resolves.toBeUndefined();
     expect(lines.map((l) => l.msg)).toEqual(['interaction failed', 'could not send the error reply']);
+  });
+});
+
+describe('createInteractionHandler', () => {
+  function setup(): { open: Mock; handlePanel: Mock; handle: (i: Interaction) => Promise<void> } {
+    const open = vi.fn().mockResolvedValue(undefined);
+    const handlePanel = vi.fn().mockResolvedValue(undefined);
+    return { open, handlePanel, handle: createInteractionHandler({ panel: { open, handle: handlePanel } }) };
+  }
+
+  it('sends /library to the panel', async () => {
+    const { open, handle } = setup();
+    const command = fakeSlashCommand({ commandName: 'library' });
+    await handle(command.interaction);
+    expect(open).toHaveBeenCalledExactlyOnceWith(command.interaction);
+  });
+
+  it('sends panel buttons and selects to the panel with the decoded customId', async () => {
+    const { handlePanel, handle } = setup();
+    const click = fakeButton({ customId: 'panel:search:2' });
+    const pick = fakeSelect({ customId: 'panel:library', values: ['2'] });
+    await handle(click.interaction);
+    await handle(pick.interaction);
+    expect(handlePanel).toHaveBeenNthCalledWith(1, click.interaction, {
+      area: 'panel',
+      action: 'search',
+      args: ['2'],
+    });
+    expect(handlePanel).toHaveBeenNthCalledWith(2, pick.interaction, {
+      area: 'panel',
+      action: 'library',
+      args: [],
+    });
+  });
+
+  it('tells the member the panel expired for a customId that is not ours or has no handler yet', async () => {
+    const { handlePanel, handle } = setup();
+    for (const customId of ['garbage', 'unknown:thing:1']) {
+      const click = fakeButton({ customId });
+      await handle(click.interaction);
+      expect(String(click.replies[0].payload.content)).toContain('`EXPIRED`');
+    }
+    expect(handlePanel).not.toHaveBeenCalled();
+  });
+
+  it('tells the member the panel expired for an unknown command', async () => {
+    const { handle } = setup();
+    const command = fakeSlashCommand({ commandName: 'gone' });
+    await handle(command.interaction);
+    expect(String(command.replies[0].payload.content)).toContain('`EXPIRED`');
+  });
+
+  it('answers a form with an error until forms are built (#18)', async () => {
+    const { handle } = setup();
+    const submit = fakeModalSubmit({ customId: 'search:form', fields: {} });
+    await handle(submit.interaction);
+    expect(String(submit.replies[0].payload.content)).toContain('`INTERNAL`');
   });
 });

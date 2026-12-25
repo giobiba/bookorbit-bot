@@ -2,10 +2,13 @@
 // and routes interactions.
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 
+import { BookOrbitClient } from './bookorbit/client.js';
+import { createSafeFetch } from './bookorbit/safety.js';
 import { clearGuildCommands, registerCommands } from './commands/index.js';
 import { inviteUrl } from './commands/invite-url.js';
 import { disabledFeatures, loadConfig } from './config/config.js';
-import { handleInteraction } from './interactions/router.js';
+import { createInteractionHandler } from './interactions/router.js';
+import { createPanel } from './panel/panel.js';
 import { installCrashHandlers, watchDiscordClient } from './shared/crash-handlers.js';
 import { formatDuration } from './shared/duration.js';
 import { configureLogger, logger } from './shared/logger.js';
@@ -25,6 +28,13 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   const { token, clientId, guildId } = config.discord;
   await registerCommands({ token, clientId, ...(guildId !== undefined && { guildId }) });
   logger.info({ scope: guildId === undefined ? 'global' : 'one server' }, 'slash commands registered');
+
+  const bookOrbit = new BookOrbitClient({
+    baseUrl: config.bookorbit.url,
+    apiKey: config.bookorbit.apiKey,
+    fetch: createSafeFetch(config.bookorbit.safety),
+  });
+  const handleInteraction = createInteractionHandler({ panel: createPanel(bookOrbit) });
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   watchDiscordClient(client, logger);

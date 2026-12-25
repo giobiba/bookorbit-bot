@@ -1,6 +1,8 @@
 import { InteractionContextType } from 'discord.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import type { Panel } from '../panel/panel.js';
+import { fakeSlashCommand } from '../testing/fake-interactions.js';
 import { libraryCommand } from './library.js';
 
 describe('libraryCommand.definition', () => {
@@ -14,5 +16,15 @@ describe('libraryCommand.definition', () => {
 
   it('works only inside a server, never in direct messages', () => {
     expect(definition.contexts).toEqual([InteractionContextType.Guild]);
+  });
+});
+
+describe('libraryCommand.execute', () => {
+  it('opens the panel', async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    const panel: Panel = { open, handle: vi.fn() };
+    const command = fakeSlashCommand({ commandName: 'library' });
+    await libraryCommand.execute(command.interaction, { panel });
+    expect(open).toHaveBeenCalledExactlyOnceWith(command.interaction);
   });
 });

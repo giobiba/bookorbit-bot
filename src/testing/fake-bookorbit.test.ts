@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
 import { SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
-import { FakeBookOrbit } from './fake-bookorbit.js';
+import { DEFAULT_ADDED_AT, FakeBookOrbit } from './fake-bookorbit.js';
 import { SAMPLE } from './sample-data.js';
 
 describe('FakeBookOrbit', () => {
@@ -63,6 +63,25 @@ describe('FakeBookOrbit', () => {
     const both = { libraryIds: [SAMPLE.publicDomainLibraryId, SAMPLE.staffLibraryId, 999] };
     expect((await bookOrbit.searchBooks('', both)).map((b) => b.id)).toHaveLength(7);
     expect(await bookOrbit.searchBooks('', { libraryIds: [] })).toEqual([]);
+  });
+
+  it("counts the books in libraries the bot's account can open", async () => {
+    const bookOrbit = new FakeBookOrbit();
+    expect(await bookOrbit.countBooks()).toBe(7);
+    bookOrbit.users.find((u) => u.id === SAMPLE.botId)?.libraryAccess.pop();
+    expect(await bookOrbit.countBooks()).toBe(6);
+  });
+
+  it('lists the newest books first, later ids first when added at the same moment', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    bookOrbit.addedAt.set(SAMPLE.frankensteinId, '2026-12-01T00:00:00.000Z');
+    expect((await bookOrbit.listRecentBooks(2)).map((b) => [b.id, b.addedAt])).toEqual([
+      [SAMPLE.frankensteinId, '2026-12-01T00:00:00.000Z'],
+      [SAMPLE.staffHandbookId, DEFAULT_ADDED_AT],
+    ]);
+    expect(await bookOrbit.listRecentBooks(0)).toEqual([]);
+    bookOrbit.users.find((u) => u.id === SAMPLE.botId)?.libraryAccess.pop();
+    expect((await bookOrbit.listRecentBooks(10)).map((b) => b.id)).not.toContain(SAMPLE.staffHandbookId);
   });
 
   it('updates and deletes books in its own state', async () => {

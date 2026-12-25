@@ -31,7 +31,8 @@ The same graph, with the open issues that have no phase yet, is in the pinned Ro
 src/
   index.ts         entry point
   commands/        slash commands (/library)
-  interactions/    routing for buttons, selects and forms by customId ("panel:browse:2")
+  interactions/    routing for buttons, selects and forms by customId ("panel:search:2")
+  panel/           the /library panel: its screens, loading and caching
   config/          settings from the environment, checked at startup
   bookorbit/       BookOrbit API client and safety switches
   storage/         the bot's own SQLite data

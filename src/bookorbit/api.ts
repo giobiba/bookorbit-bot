@@ -34,6 +34,12 @@ export interface Book {
   authors: string[];
 }
 
+/** A book from BookOrbit's recently-added row. */
+export interface RecentBook extends Book {
+  /** When BookOrbit added it, as an ISO 8601 timestamp. */
+  addedAt: string;
+}
+
 /** Fields an edit may change; anything left out stays as it is. */
 export interface BookUpdate {
   title?: string;
@@ -79,6 +85,13 @@ export interface BookOrbitApi {
   listLibraries(userId: number): Promise<UserLibrary[]>;
   /** Books whose title or author matches `query`, from the given libraries only. At most one page. */
   searchBooks(query: string, options: SearchOptions): Promise<Book[]>;
+  /** How many books are in all the libraries the bot's account can open. */
+  countBooks(): Promise<number>;
+  /**
+   * The newest `limit` books, newest first, from BookOrbit's own recently-added row (no time window), in
+   * the libraries the bot's account can open.
+   */
+  listRecentBooks(limit: number): Promise<RecentBook[]>;
   /** Throws BookOrbitNotFoundError if there is no such book. */
   getBook(bookId: number): Promise<Book>;
   /** Throws BookOrbitNotFoundError if there is no such book. */

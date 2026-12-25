@@ -7,24 +7,34 @@ import type { Interaction } from 'discord.js';
 import { MessageFlags } from 'discord.js';
 
 import { commands } from '../commands/index.js';
+import type { AppContext } from '../commands/types.js';
 import type { LogContext } from '../shared/log-context.js';
 import { withLogContext } from '../shared/log-context.js';
 import { logger } from '../shared/logger.js';
 import { notImplementedAsync } from '../shared/not-implemented.js';
 import { classifyError, newErrorRef, userErrorText, UserFacingError } from '../shared/user-errors.js';
+import { decodeCustomId } from './custom-id.js';
 
-export function handleInteraction(interaction: Interaction): Promise<void> {
-  return runInteraction(interaction, routeInteraction);
+/** The handler for every incoming interaction, with logging and error replies. */
+export function createInteractionHandler(context: AppContext): (interaction: Interaction) => Promise<void> {
+  return (interaction) => runInteraction(interaction, (i) => routeInteraction(i, context));
 }
 
-function routeInteraction(interaction: Interaction): Promise<void> {
+export function routeInteraction(interaction: Interaction, context: AppContext): Promise<void> {
   if (interaction.isChatInputCommand()) {
     const command = commands.find((c) => c.name === interaction.commandName);
     // A command Discord still lists but the bot dropped (global commands update slowly).
     if (command === undefined) return Promise.reject(new UserFacingError('EXPIRED'));
-    return command.execute(interaction);
+    return command.execute(interaction, context);
   }
-  return notImplementedAsync('routeInteraction for buttons, selects and forms (#2, #18)');
+  if (interaction.isButton() || interaction.isStringSelectMenu()) {
+    const id = decodeCustomId(interaction.customId);
+    // Not one of ours, or from a panel the bot no longer knows (old message, older version of the bot).
+    if (id === undefined) return Promise.reject(new UserFacingError('EXPIRED'));
+    if (id.area === 'panel') return context.panel.handle(interaction, id);
+    return Promise.reject(new UserFacingError('EXPIRED'));
+  }
+  return notImplementedAsync('routeInteraction for forms (#18)');
 }
 
 /** What was used, for the logs: "/library", or a customId's area and action such as "panel:search". */
