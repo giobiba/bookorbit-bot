@@ -206,12 +206,18 @@ export interface ComponentOptions extends BaseOptions {
   customId: string;
   /** The id of the slash command whose reply holds the clicked control; its own message when left out. */
   commandId?: string;
+  /** The components on the message, as Discord's JSON; none when left out. */
+  components?: object[];
 }
 
 /** What handlers read from the message a button or select sits on. */
-function fakeMessage({ commandId }: ComponentOptions): Record<string, unknown> {
+function fakeMessage({ commandId, components = [] }: ComponentOptions): Record<string, unknown> {
   const id = `message-${commandId ?? String(nextInteractionId++)}`;
-  return { id, interactionMetadata: commandId === undefined ? null : { id: commandId } };
+  return {
+    id,
+    interactionMetadata: commandId === undefined ? null : { id: commandId },
+    components: components.map((c) => ({ toJSON: () => c })),
+  };
 }
 
 export function fakeButton(options: ComponentOptions): Fake<ButtonInteraction> {
@@ -243,6 +249,9 @@ export interface ModalSubmitOptions extends ComponentOptions {
 export function fakeModalSubmit(options: ModalSubmitOptions): Fake<ModalSubmitInteraction> {
   const { base, replies } = fakeInteraction('modal', options, {
     customId: options.customId,
+    message: fakeMessage(options),
+    // Our forms are only opened from a button on a message.
+    isFromMessage: () => true,
     fields: {
       getTextInputValue: (customId: string): string => {
         if (!Object.hasOwn(options.fields, customId)) {

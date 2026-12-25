@@ -43,7 +43,7 @@ export type PanelState =
 /** The library the member picked for Search and Recently added. */
 export type LibraryChoice = 'all' | number;
 
-export const PLACEHOLDER_SCREENS = ['search', 'recent', 'requests'] as const;
+export const PLACEHOLDER_SCREENS = ['requests'] as const;
 export type PlaceholderScreen = (typeof PLACEHOLDER_SCREENS)[number];
 
 /** A panel message: Components V2, so it has a container and no content or embeds. */
@@ -55,7 +55,7 @@ export interface PanelMessage {
 /** Discord allows 25 select options: "All libraries" and 24 libraries. */
 export const MAX_LIBRARIES = 24;
 
-const COLOR = 0xe67e22;
+export const COLOR = 0xe67e22;
 const RED_LINE = '\u001b[31m';
 const RESET = '\u001b[0m';
 const MAX_LIBRARY_NAME_LENGTH = 80;
@@ -132,8 +132,6 @@ export function panelMessage(state: PanelState, choice: LibraryChoice, now = Dat
 /** The "coming soon" screen a panel button opens until its own issue builds the real one. */
 export function placeholderMessage(screen: PlaceholderScreen, choice: LibraryChoice): PanelMessage {
   const titles: Record<PlaceholderScreen, string> = {
-    search: 'Search',
-    recent: 'Recently added',
     requests: 'My requests',
   };
   const back = new ButtonBuilder()
@@ -297,7 +295,7 @@ function fit(text: string, style: LineStyle, column: number): string {
 }
 
 /** Makes Discord show the text as written instead of reading it as formatting, a link or a mention. */
-function escapeText(text: string): string {
+export function escapeText(text: string): string {
   return text.replace(/[\\*_~`|<>[\]]/g, '\\$&');
 }
 
