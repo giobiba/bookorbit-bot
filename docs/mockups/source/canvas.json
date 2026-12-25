@@ -21,15 +21,15 @@
    "x": 760,
    "y": 0,
    "w": 680,
-   "h": 1240,
-   "title": "1 · Search and view a book"
+   "h": 833,
+   "title": "1 · Book card"
   },
   "Browse.dc.html": {
    "x": 1520,
    "y": 0,
    "w": 680,
-   "h": 1280,
-   "title": "2 · Browse the library (paged list)"
+   "h": 2321,
+   "title": "2 · Search and Recently added (paged list)"
   },
   "Request.dc.html": {
    "x": 2280,
