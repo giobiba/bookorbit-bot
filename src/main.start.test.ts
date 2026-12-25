@@ -39,6 +39,18 @@ const ENV = {
   BOOKORBIT_API_KEY: 'bok_testkey123',
 };
 
+/** A ready client whose icons are all uploaded already. */
+const READY = {
+  user: { tag: 'bot#0' },
+  guilds: { cache: new Map([['1', {}]]) },
+  application: {
+    emojis: {
+      fetch: () =>
+        Promise.resolve(['search', 'filter', 'clear'].map((n) => ({ id: n, name: `bookorbit_${n}` }))),
+    },
+  },
+};
+
 beforeEach(() => {
   calls.length = 0;
   client = undefined;
@@ -75,13 +87,13 @@ describe('main startup', () => {
 
   it('clears per-server commands once ready when registering globally', async () => {
     await main(ENV);
-    client?.emit(Events.ClientReady, { user: { tag: 'bot#0' }, guilds: { cache: new Map([['1', {}]]) } });
+    client?.emit(Events.ClientReady, READY);
     expect(clearGuildCommands).toHaveBeenCalledWith(expect.objectContaining({ guildIds: ['1'] }));
   });
 
   it('leaves per-server commands alone when registering on one server', async () => {
     await main({ ...ENV, DISCORD_GUILD_ID: '876543210987654321' });
-    client?.emit(Events.ClientReady, { user: { tag: 'bot#0' }, guilds: { cache: new Map([['1', {}]]) } });
+    client?.emit(Events.ClientReady, READY);
     expect(clearGuildCommands).not.toHaveBeenCalled();
   });
 });

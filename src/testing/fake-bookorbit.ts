@@ -11,9 +11,11 @@ import type {
   AccessLevel,
   Book,
   BookOrbitApi,
+  BookPage,
   BookRequest,
   BookUpdate,
   Library,
+  ListBooksOptions,
   NewBookRequest,
   RecentBook,
   SearchOptions,
@@ -21,7 +23,7 @@ import type {
   UserLibrary,
 } from '../bookorbit/api.js';
 import { BookOrbitNotFoundError } from '../bookorbit/api.js';
-import { MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
+import { asIsbn, MAX_QUERY_LENGTH, SEARCH_PAGE_SIZE } from '../bookorbit/client.js';
 import { sampleData } from './sample-data.js';
 
 /** A user plus the libraries their account can open. A superuser opens every library as owner. */
@@ -51,6 +53,10 @@ export class FakeBookOrbit implements BookOrbitApi {
   botUserId: number;
   /** When each book was added, by book id, as an ISO timestamp. Books without an entry use DEFAULT_ADDED_AT. */
   readonly addedAt = new Map<number, string>();
+  /** What a listed book has beyond Book, by id. Books without an entry are EPUBs with no year or cover. */
+  readonly details = new Map<number, { year?: number; formats?: string[]; isbn?: string }>();
+  /** Cover images by book id. */
+  readonly thumbnails = new Map<number, Uint8Array>();
   /** Every call in order, such as `deleteBook 3`, for tests that check what was (not) sent. */
   readonly calls: string[] = [];
   readonly #failures = new Map<Method, Error>();
@@ -112,6 +118,47 @@ export class FakeBookOrbit implements BookOrbitApi {
         .sort((a, b) => a.title.localeCompare(b.title))
         .slice(0, SEARCH_PAGE_SIZE);
     });
+  }
+
+  listBooks(options: ListBooksOptions): Promise<BookPage> {
+    return this.#run('listBooks', [options], () => {
+      const query = (options.query ?? '').trim().slice(0, MAX_QUERY_LENGTH);
+      const isbn = asIsbn(query);
+      const q = query.toLowerCase();
+      const since =
+        options.addedWithinDays === undefined ? -Infinity : Date.now() - options.addedWithinDays * 86_400_000;
+      const addedAt = (b: Book): number => Date.parse(this.addedAt.get(b.id) ?? DEFAULT_ADDED_AT);
+      const found = this.#visibleBooks()
+        .filter(
+          (b) =>
+            (options.libraryId === undefined || b.libraryId === options.libraryId) &&
+            addedAt(b) >= since &&
+            (isbn === undefined
+              ? b.title.toLowerCase().includes(q) || b.authors.some((a) => a.toLowerCase().includes(q))
+              : this.details.get(b.id)?.isbn === isbn),
+        )
+        .sort((a, b) => {
+          const newer = addedAt(b) - addedAt(a);
+          return newer === 0 ? b.id - a.id : newer;
+        });
+      const start = options.page * options.pageSize;
+      return {
+        total: found.length,
+        books: found.slice(start, start + options.pageSize).map((b) => {
+          const { year, formats = ['epub'] } = this.details.get(b.id) ?? {};
+          return {
+            ...b,
+            ...(year === undefined ? {} : { year }),
+            formats,
+            hasCover: this.thumbnails.has(b.id),
+          };
+        }),
+      };
+    });
+  }
+
+  getThumbnail(bookId: number): Promise<Uint8Array | undefined> {
+    return this.#run('getThumbnail', [bookId], () => this.thumbnails.get(bookId));
   }
 
   countBooks(): Promise<number> {

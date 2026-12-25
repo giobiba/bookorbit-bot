@@ -34,6 +34,32 @@ export interface Book {
   authors: string[];
 }
 
+/** One page of the library list. */
+export interface ListBooksOptions {
+  /** One library by id; every library the bot can open when left out. */
+  libraryId?: number;
+  /** Text to match in titles and authors, or an ISBN. */
+  query?: string;
+  /** Only books added in this many days. */
+  addedWithinDays?: number;
+  /** Counted from 0. */
+  page: number;
+  pageSize: number;
+}
+
+export interface ListedBook extends Book {
+  year?: number;
+  /** File formats, such as `epub`. */
+  formats: string[];
+  hasCover: boolean;
+}
+
+export interface BookPage {
+  books: ListedBook[];
+  /** How many books match, over all pages. */
+  total: number;
+}
+
 /** A book from BookOrbit's recently-added row. */
 export interface RecentBook extends Book {
   /** When BookOrbit added it, as an ISO 8601 timestamp. */
@@ -85,6 +111,10 @@ export interface BookOrbitApi {
   listLibraries(userId: number): Promise<UserLibrary[]>;
   /** Books whose title or author matches `query`, from the given libraries only. At most one page. */
   searchBooks(query: string, options: SearchOptions): Promise<Book[]>;
+  /** Matching books, newest added first. A library the bot can't open gives an empty page. */
+  listBooks(options: ListBooksOptions): Promise<BookPage>;
+  /** The book's small cover image (JPEG), or undefined when it has none. */
+  getThumbnail(bookId: number): Promise<Uint8Array | undefined>;
   /** How many books are in all the libraries the bot's account can open. */
   countBooks(): Promise<number>;
   /**

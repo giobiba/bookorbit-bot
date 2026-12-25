@@ -31,8 +31,12 @@ export function routeInteraction(interaction: Interaction, context: AppContext):
     const id = decodeCustomId(interaction.customId);
     // Not one of ours, or from a panel the bot no longer knows (old message, older version of the bot).
     if (id === undefined) return Promise.reject(new UserFacingError('EXPIRED'));
-    if (id.area === 'panel') return context.panel.handle(interaction, id);
+    if (id.area === 'panel' || id.area === 'books') return context.panel.handle(interaction, id);
     return Promise.reject(new UserFacingError('EXPIRED'));
+  }
+  if (interaction.isModalSubmit()) {
+    const id = decodeCustomId(interaction.customId);
+    if (id?.area === 'books') return context.panel.submit(interaction, id);
   }
   return notImplementedAsync('routeInteraction for forms (#18)');
 }

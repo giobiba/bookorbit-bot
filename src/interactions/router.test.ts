@@ -147,7 +147,11 @@ describe('createInteractionHandler', () => {
   function setup(): { open: Mock; handlePanel: Mock; handle: (i: Interaction) => Promise<void> } {
     const open = vi.fn().mockResolvedValue(undefined);
     const handlePanel = vi.fn().mockResolvedValue(undefined);
-    return { open, handlePanel, handle: createInteractionHandler({ panel: { open, handle: handlePanel } }) };
+    return {
+      open,
+      handlePanel,
+      handle: createInteractionHandler({ panel: { open, handle: handlePanel, submit: vi.fn() } }),
+    };
   }
 
   it('sends /library to the panel', async () => {

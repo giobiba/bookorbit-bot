@@ -111,6 +111,7 @@ bot:
    `library_delete_books`, `book_request_access`, `manage_book_requests`, `manage_users` and
    `notification_access`.
 3. Give it access to every library members should see, with **editor** access where members may edit or
+   Give it no others: until accounts are linked (#11), every member can browse all the bot can open.
    remove books (BookOrbit gives new users viewer).
 4. Sign in as the bot and create an API key with **write** access and the same permissions ticked (all but
    `api_keys`). Put it in `BOOKORBIT_API_KEY`.

@@ -22,7 +22,7 @@ describe('libraryCommand.definition', () => {
 describe('libraryCommand.execute', () => {
   it('opens the panel', async () => {
     const open = vi.fn().mockResolvedValue(undefined);
-    const panel: Panel = { open, handle: vi.fn() };
+    const panel: Panel = { open, handle: vi.fn(), submit: vi.fn() };
     const command = fakeSlashCommand({ commandName: 'library' });
     await libraryCommand.execute(command.interaction, { panel });
     expect(open).toHaveBeenCalledExactlyOnceWith(command.interaction);

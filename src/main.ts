@@ -1,6 +1,6 @@
 // Starts the bot: loads config, registers the slash commands, logs the Discord client in
 // and routes interactions.
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { type ApplicationEmojiManager, Client, Events, GatewayIntentBits } from 'discord.js';
 
 import { BookOrbitClient } from './bookorbit/client.js';
 import { createSafeFetch } from './bookorbit/safety.js';
@@ -8,6 +8,7 @@ import { clearGuildCommands, registerCommands } from './commands/index.js';
 import { inviteUrl } from './commands/invite-url.js';
 import { disabledFeatures, loadConfig } from './config/config.js';
 import { createInteractionHandler } from './interactions/router.js';
+import { type Icons, loadIcons } from './panel/icons.js';
 import { createPanel } from './panel/panel.js';
 import { installCrashHandlers, watchDiscordClient } from './shared/crash-handlers.js';
 import { formatDuration } from './shared/duration.js';
@@ -34,7 +35,21 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     apiKey: config.bookorbit.apiKey,
     fetch: createSafeFetch(config.bookorbit.safety),
   });
-  const handleInteraction = createInteractionHandler({ panel: createPanel(bookOrbit) });
+  // Buttons show text until the icons are there, and for good when they can't be uploaded.
+  let icons: Icons = {};
+  let emojis: ApplicationEmojiManager | undefined;
+  const refreshIcons = (): void => {
+    const manager = emojis;
+    if (manager === undefined) return;
+    icons = {};
+    void (async () => {
+      icons = await loadIcons(manager);
+    })().catch((err: unknown) => {
+      logger.warn({ err }, 'could not load the button icons');
+    });
+  };
+  const panel = createPanel(bookOrbit, { icons: () => icons, onIconsRejected: refreshIcons });
+  const handleInteraction = createInteractionHandler({ panel });
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   watchDiscordClient(client, logger);
@@ -43,6 +58,8 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   });
   client.once(Events.ClientReady, (ready) => {
     logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'discord ready');
+    emojis = ready.application.emojis;
+    refreshIcons();
     if (guildId !== undefined) return;
     // Global registration: drop copies left on single servers by an earlier one-server run.
     clearGuildCommands({ token, clientId, guildIds: [...ready.guilds.cache.keys()] }).catch(

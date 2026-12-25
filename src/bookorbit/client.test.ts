@@ -635,3 +635,82 @@ describe('rate limits', () => {
     expect(retryAfterMs('soon', now)).toBe(1000);
   });
 });
+
+describe('listBooks', () => {
+  const page = {
+    items: [
+      {
+        id: 6,
+        libraryId: 1,
+        title: 'Moby Dick',
+        authors: ['Herman Melville'],
+        publishedYear: 1851,
+        files: [{ format: 'epub' }, { format: 'epub' }, { format: null }],
+        hasCover: true,
+      },
+    ],
+    total: 11,
+  };
+  const sort = [{ field: 'addedAt', dir: 'desc' }];
+
+  it('asks for one page, newest added first, and maps the card', async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': { body: page } });
+    const result = await client.listBooks({ query: ' melville ', page: 2, pageSize: 5 });
+
+    expect(sent[0].body).toEqual({ q: 'melville', sort, pagination: { page: 2, size: 5 } });
+    expect(result).toEqual({
+      total: 11,
+      books: [
+        {
+          id: 6,
+          libraryId: 1,
+          title: 'Moby Dick',
+          authors: ['Herman Melville'],
+          year: 1851,
+          formats: ['epub'],
+          hasCover: true,
+        },
+      ],
+    });
+  });
+
+  it('asks by rule for an ISBN and for recent books', async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': { body: page } });
+    await client.listBooks({ query: '978-0142437247', addedWithinDays: 30, page: 0, pageSize: 5 });
+
+    expect(sent[0].body).toEqual({
+      filter: {
+        type: 'group',
+        join: 'AND',
+        rules: [
+          { type: 'rule', field: 'isbn', operator: 'eq', value: '9780142437247' },
+          { type: 'rule', field: 'addedAt', operator: 'withinLast', value: 30 },
+        ],
+      },
+      sort,
+      pagination: { page: 0, size: 5 },
+    });
+  });
+
+  it('searches the digits as text when no book has that ISBN', async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': { body: { items: [], total: 0 } } });
+    await client.listBooks({ query: '1234567890', page: 0, pageSize: 5 });
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toEqual({ q: '1234567890', sort, pagination: { page: 0, size: 5 } });
+  });
+
+  it("gives an empty page for a library the bot can't open", async () => {
+    const { client, sent } = clientFor({ 'GET /libraries': { body: [{ id: 1, name: 'Fiction' }] } });
+    expect(await client.listBooks({ libraryId: 9, page: 0, pageSize: 5 })).toEqual({ books: [], total: 0 });
+    expect(sent.every((r) => r.method === 'GET')).toBe(true);
+  });
+});
+
+describe('getThumbnail', () => {
+  it('gives undefined for no cover and throws for other refusals', async () => {
+    const { client } = clientFor({ 'GET /books/2/thumbnail': { status: 500 } });
+    expect(await client.getThumbnail(1)).toBeUndefined();
+    await expect(client.getThumbnail(2)).rejects.toThrow(BookOrbitHttpError);
+  });
+});

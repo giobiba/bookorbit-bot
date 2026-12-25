@@ -189,3 +189,40 @@ describe('changing books', () => {
     await expect(client.deleteBook(book.id)).rejects.toThrow(BookOrbitNotFoundError);
   });
 });
+
+describe('the library list', () => {
+  it('listBooks pages every book, newest added first, with the card fields', async () => {
+    const all = await client.listBooks({ page: 0, pageSize: 200 });
+    expect(all.total).toBeGreaterThanOrEqual(all.books.length);
+    const [first, second] = [
+      await client.listBooks({ page: 0, pageSize: 2 }),
+      await client.listBooks({ page: 1, pageSize: 2 }),
+    ];
+    expect([...first.books, ...second.books]).toEqual(all.books.slice(0, 4));
+    expect(all.books.some((b) => b.formats.includes('epub') && b.year !== undefined)).toBe(true);
+  });
+
+  it('listBooks searches, within one library too, and by ISBN and date added', async () => {
+    const [libraryId] = libraryIds;
+    const found = await client.listBooks({ libraryId, query: 'Melville', page: 0, pageSize: 5 });
+    expect(found.books.map((b) => b.title)).toEqual([expect.stringMatching(/Moby/)]);
+    expect(await client.listBooks({ libraryId: MISSING_ID, page: 0, pageSize: 5 })).toEqual({
+      books: [],
+      total: 0,
+    });
+    // An ISBN no seeded book has: BookOrbit must accept the rule and match nothing.
+    expect((await client.listBooks({ query: '9999999999999', page: 0, pageSize: 5 })).total).toBe(0);
+    const everything = await client.listBooks({ addedWithinDays: 36_500, page: 0, pageSize: 1 });
+    expect(everything.total).toBeGreaterThan(0);
+    expect((await client.listBooks({ libraryId, addedWithinDays: 0, page: 0, pageSize: 1 })).total).toBe(0);
+  });
+
+  it('getThumbnail gives an image for a book with a cover, and undefined for a missing book', async () => {
+    const { books } = await client.listBooks({ page: 0, pageSize: 50 });
+    const covered = books.find((b) => b.hasCover);
+    expect(covered).toBeDefined();
+    const image = await client.getThumbnail(covered?.id ?? 0);
+    expect(Array.from(image?.slice(0, 2) ?? [])).toEqual([0xff, 0xd8]);
+    expect(await client.getThumbnail(MISSING_ID)).toBeUndefined();
+  });
+});

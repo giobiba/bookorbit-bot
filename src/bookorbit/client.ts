@@ -20,9 +20,11 @@ import { notImplementedAsync } from '../shared/not-implemented.js';
 import type {
   Book,
   BookOrbitApi,
+  BookPage,
   BookRequest,
   BookUpdate,
   Library,
+  ListBooksOptions,
   NewBookRequest,
   RecentBook,
   SearchOptions,
@@ -83,6 +85,17 @@ const bookCardSchema = z.object({
   authors: z.array(z.string()),
 });
 const booksPageSchema = z.object({ items: z.array(bookCardSchema), total: z.number() });
+const listedPageSchema = z.object({
+  items: z.array(
+    bookCardSchema.extend({
+      libraryId: z.number(),
+      publishedYear: z.number().nullish(),
+      files: z.array(z.object({ format: z.string().nullish() })).default([]),
+      hasCover: z.boolean().default(false),
+    }),
+  ),
+  total: z.number(),
+});
 const recentBooksSchema = z.object({
   books: z.array(bookCardSchema.extend({ libraryId: z.number(), addedAt: z.string() })),
 });
@@ -216,6 +229,67 @@ export class BookOrbitClient implements BookOrbitApi {
     return books.slice(0, SEARCH_PAGE_SIZE);
   }
 
+  async listBooks(options: ListBooksOptions): Promise<BookPage> {
+    const { libraryId, page, pageSize, addedWithinDays } = options;
+    if (libraryId !== undefined) {
+      // As in #searchOneLibrary: a library the bot can't open is empty, not a 403.
+      const opens = (libraries: Library[]): boolean => libraries.some((l) => l.id === libraryId);
+      if (!opens(await this.#botLibraries()) && !opens(await this.#freshBotLibraries())) {
+        return { books: [], total: 0 };
+      }
+    }
+    const query = (options.query ?? '').trim().slice(0, MAX_QUERY_LENGTH);
+    // BookOrbit's quick search does not look at ISBNs, so those are asked for by rule.
+    const isbn = asIsbn(query);
+    const rules = [
+      ...(isbn === undefined ? [] : [{ type: 'rule', field: 'isbn', operator: 'eq', value: isbn }]),
+      ...(addedWithinDays === undefined
+        ? []
+        : [{ type: 'rule', field: 'addedAt', operator: 'withinLast', value: addedWithinDays }]),
+    ];
+    const path = libraryId === undefined ? '/books/query' : `/libraries/${libraryId}/books`;
+    const ask = (text: string, filter: typeof rules): Promise<z.infer<typeof listedPageSchema>> =>
+      this.#send('POST', path, listedPageSchema, {
+        body: {
+          ...(text === '' ? {} : { q: text }),
+          ...(filter.length === 0 ? {} : { filter: { type: 'group', join: 'AND', rules: filter } }),
+          sort: [{ field: 'addedAt', dir: 'desc' }],
+          pagination: { page, size: pageSize },
+        },
+      });
+    let result = await ask(isbn === undefined ? query : '', rules);
+    // No book has that ISBN: the digits may be a title.
+    if (isbn !== undefined && result.total === 0) {
+      result = await ask(
+        query,
+        rules.filter((r) => r.field !== 'isbn'),
+      );
+    }
+    return {
+      total: result.total,
+      books: result.items.map((card) => ({
+        ...toBook(card, card.libraryId),
+        ...(card.publishedYear == null ? {} : { year: card.publishedYear }),
+        formats: [...new Set(card.files.flatMap((f) => (f.format == null ? [] : [f.format])))],
+        hasCover: card.hasCover,
+      })),
+    };
+  }
+
+  async getThumbnail(bookId: number): Promise<Uint8Array | undefined> {
+    const { baseUrl, apiKey } = this.#options;
+    const path = `/books/${bookId}/thumbnail`;
+    const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`);
+    const response = await this.#fetchRetrying(path, url, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${apiKey}` },
+    });
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    await response.body?.cancel();
+    if (response.status === 404) return undefined;
+    throw new BookOrbitHttpError(response.status, 'GET', path, undefined);
+  }
+
   async countBooks(): Promise<number> {
     // A one-book page: only its `total` is used, which counts every library the bot can open.
     const page = await this.#send('POST', '/books/query', booksPageSchema, { body: searchBody('', 1) });
@@ -306,33 +380,39 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async #request(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<Answer> {
-    const { baseUrl, apiKey, fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
+    const { baseUrl, apiKey } = this.#options;
     const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`);
     for (const [name, value] of Object.entries(options.query ?? {}))
       url.searchParams.set(name, String(value));
     const headers: Record<string, string> = { authorization: `Bearer ${apiKey}`, accept: 'application/json' };
     if (options.body !== undefined) headers['content-type'] = 'application/json';
 
+    const response = await this.#fetchRetrying(path, url, {
+      method,
+      headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    });
+    const data = await readJson(response);
+    if (response.ok) return { data, dryRun: response.headers.get('x-bookorbit-dry-run') === '1' };
+    if (response.status === 404 && options.notFound) {
+      throw new BookOrbitNotFoundError(options.notFound.kind, options.notFound.id);
+    }
+    throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
+  }
+
+  /** One request, waiting and asking again on a 429. */
+  async #fetchRetrying(path: string, url: URL, init: RequestInit & { method: string }): Promise<Response> {
+    const { fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
     for (let attempt = 0; ; attempt++) {
-      const response = await fetch(url, {
-        method,
-        headers,
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
-        await response.body?.cancel();
-        const waitMs = retryAfterMs(response.headers.get('retry-after'));
-        logger.warn({ method, path, waitMs, attempt: attempt + 1 }, 'BookOrbit rate limit, retrying');
-        await sleep(waitMs);
-        continue;
-      }
-      const data = await readJson(response);
-      if (response.ok) return { data, dryRun: response.headers.get('x-bookorbit-dry-run') === '1' };
-      if (response.status === 404 && options.notFound) {
-        throw new BookOrbitNotFoundError(options.notFound.kind, options.notFound.id);
-      }
-      throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) return response;
+      await response.body?.cancel();
+      const waitMs = retryAfterMs(response.headers.get('retry-after'));
+      logger.warn(
+        { method: init.method, path, waitMs, attempt: attempt + 1 },
+        'BookOrbit rate limit, retrying',
+      );
+      await sleep(waitMs);
     }
   }
 }
@@ -344,6 +424,12 @@ function searchBody(q: string, size: number, page = 0): unknown {
     sort: [{ field: 'title', dir: 'asc' }],
     pagination: { page, size },
   };
+}
+
+/** The text as a bare ISBN-10 or ISBN-13, or undefined when it is not one. */
+export function asIsbn(text: string): string | undefined {
+  const bare = text.replace(/[\s-]/g, '').toUpperCase();
+  return /^(\d{9}[\dX]|\d{13})$/.test(bare) ? bare : undefined;
 }
 
 function toBook(card: z.infer<typeof bookCardSchema>, libraryId: number): Book {

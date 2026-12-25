@@ -151,7 +151,7 @@ describe('opening the panel', () => {
     expect(bookOrbit.calls).toEqual([]);
   });
 
-  it('shows old numbers at once, enabled, and edits when the refetch answers', async () => {
+  it('shows old numbers at once, locked, and edits when the refetch answers', async () => {
     const bookOrbit = new FakeBookOrbit();
     const panel = createPanel(bookOrbit);
     await openPanel(panel);
@@ -161,7 +161,8 @@ describe('opening the panel', () => {
     const second = await openPanel(panel);
     const [early, late] = second.replies;
     expect(tiles(early)[0]).toBe('7 | Staff Handbook | –');
-    expect(enabled(early)).toEqual(['select', 'Search', 'Recently added', 'My requests']);
+    expect(enabled(early)).toEqual([]);
+    expect(enabled(late)).toEqual(['select', 'Search', 'Recently added', 'My requests']);
     expect(tiles(late)[0]).toBe('8 | Dracula | –');
   });
 
@@ -372,11 +373,7 @@ describe('libraries', () => {
 });
 
 describe('buttons', () => {
-  it.each([
-    ['search', 'Search'],
-    ['recent', 'Recently added'],
-    ['requests', 'My requests'],
-  ])(
+  it.each([['requests', 'My requests']])(
     '%s replaces the panel with a coming-soon screen and a Back button that keeps the library',
     async (action, title) => {
       const panel = createPanel(new FakeBookOrbit());
