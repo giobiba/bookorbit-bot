@@ -21,6 +21,7 @@ import type { CustomId } from '../interactions/custom-id.js';
 import { createIdleDeleter } from '../interactions/idle.js';
 import { logger } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
+import type { Icons } from './icons.js';
 import { createBookList } from './list.js';
 import { PanelData } from './panel-data.js';
 import {
@@ -39,6 +40,8 @@ export const PANEL_TIMEOUT_MS = 10_000;
 export interface PanelOptions {
   timeoutMs?: number;
   now?: () => number;
+  /** Read on every list, as the icons arrive after the bot has logged in. */
+  icons?: () => Icons;
 }
 
 type PanelInteraction = ButtonInteraction | StringSelectMenuInteraction;
@@ -65,6 +68,7 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
       holds: (message, id) => waiting.get(message) === id,
     },
     (id) => data.peek()?.tiles.libraries.find((l) => l.id === id)?.name,
+    options.icons ?? (() => ({})),
   );
 
   /**

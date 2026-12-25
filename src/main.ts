@@ -8,6 +8,7 @@ import { clearGuildCommands, registerCommands } from './commands/index.js';
 import { inviteUrl } from './commands/invite-url.js';
 import { disabledFeatures, loadConfig } from './config/config.js';
 import { createInteractionHandler } from './interactions/router.js';
+import { type Icons, loadIcons } from './panel/icons.js';
 import { createPanel } from './panel/panel.js';
 import { installCrashHandlers, watchDiscordClient } from './shared/crash-handlers.js';
 import { formatDuration } from './shared/duration.js';
@@ -34,7 +35,9 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     apiKey: config.bookorbit.apiKey,
     fetch: createSafeFetch(config.bookorbit.safety),
   });
-  const handleInteraction = createInteractionHandler({ panel: createPanel(bookOrbit) });
+  let icons: Icons = {};
+  const panel = createPanel(bookOrbit, { icons: () => icons });
+  const handleInteraction = createInteractionHandler({ panel });
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
   watchDiscordClient(client, logger);
@@ -43,6 +46,12 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   });
   client.once(Events.ClientReady, (ready) => {
     logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'discord ready');
+    // Buttons show text until the icons are there, and for good when they can't be uploaded.
+    void (async () => {
+      icons = await loadIcons(ready.application.emojis);
+    })().catch((err: unknown) => {
+      logger.warn({ err }, 'could not load the button icons');
+    });
     if (guildId !== undefined) return;
     // Global registration: drop copies left on single servers by an earlier one-server run.
     clearGuildCommands({ token, clientId, guildIds: [...ready.guilds.cache.keys()] }).catch(

@@ -16,6 +16,7 @@ import type { CustomId } from '../interactions/custom-id.js';
 import { logger } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
 import { squareCover } from './cover.js';
+import type { Icons } from './icons.js';
 import {
   BOOKS_PER_PAGE,
   decodePlace,
@@ -58,6 +59,7 @@ export function createBookList(
   bookOrbit: BookOrbitApi,
   claims: Claims,
   libraryName: (id: number) => string | undefined,
+  icons: () => Icons,
 ): BookList {
   const terms = new Map<string, string>();
 
@@ -123,6 +125,7 @@ export function createBookList(
       {
         ...result,
         covers: images,
+        icons: icons(),
         ...(term === undefined ? {} : { term }),
         ...(name === undefined ? {} : { libraryName: name }),
       },
@@ -175,8 +178,16 @@ export function createBookList(
         throw new UserFacingError('EXPIRED');
       }
       const term = interaction.fields.getTextInputValue(TERM_INPUT).trim();
+      const previous = terms.get(message);
       if (term !== '') remember(message, term);
-      await show(interaction, message, { ...place, page: 0, searched: term !== '' });
+      try {
+        await show(interaction, message, { ...place, page: 0, searched: term !== '' });
+      } catch (err) {
+        // The old list is back on screen, so its buttons must page through its own term again.
+        if (previous === undefined) terms.delete(message);
+        else remember(message, previous);
+        throw err;
+      }
     },
   };
 }

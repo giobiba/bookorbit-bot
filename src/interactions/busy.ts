@@ -10,6 +10,8 @@ import {
   MessageFlags,
 } from 'discord.js';
 
+import { logger } from '../shared/logger.js';
+
 /** What loadInPlace needs of an interaction on a message: a button, a dropdown or a form opened from one. */
 export interface InPlaceInteraction {
   message: Message | null;
@@ -30,39 +32,49 @@ export async function loadInPlace(
   const before = snapshot(interaction.message);
   if (before.length === 0) await interaction.deferUpdate();
   else await interaction.update({ components: disableAll(before), flags: MessageFlags.IsComponentsV2 });
-  let next: MessageEditOptions | undefined;
   try {
-    next = await load();
+    const next = await load();
+    if (next !== undefined) await interaction.editReply(next);
   } catch (err) {
-    if (before.length > 0) {
-      await interaction.editReply({ components: before, flags: MessageFlags.IsComponentsV2 });
-    }
+    if (before.length > 0) await unlock(interaction, before);
     throw err;
   }
-  if (next !== undefined) await interaction.editReply(next);
+}
+
+/** Puts back what was on screen. A failure here is only logged: the member hears about the first one. */
+async function unlock(
+  interaction: InPlaceInteraction,
+  components: APIMessageTopLevelComponent[],
+): Promise<void> {
+  try {
+    await interaction.editReply({ components, flags: MessageFlags.IsComponentsV2 });
+  } catch (err) {
+    logger.warn({ err }, 'could not unlock a message');
+  }
 }
 
 /** The message's components as they are now, ready to be sent again. */
 function snapshot(message: Message | null | undefined): APIMessageTopLevelComponent[] {
-  return (message?.components ?? []).map((c) => c.toJSON() as APIMessageTopLevelComponent);
+  return (message?.components ?? []).map((c) => rewrite(c.toJSON(), false) as APIMessageTopLevelComponent);
 }
 
 /** A copy with every button and dropdown disabled. Link buttons stay, as they never reach the bot. */
 export function disableAll(components: APIMessageTopLevelComponent[]): APIMessageTopLevelComponent[] {
-  return components.map((c) => disable(c) as APIMessageTopLevelComponent);
+  return components.map((c) => rewrite(c, true) as APIMessageTopLevelComponent);
 }
 
-function disable(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(disable);
+/** A copy of a component tree that Discord will take back, with its controls disabled when `lock` is set. */
+function rewrite(value: unknown, lock: boolean): unknown {
+  if (Array.isArray(value)) return value.map((child) => rewrite(child, lock));
   if (typeof value !== 'object' || value === null) return value;
   const node: Record<string, unknown> = Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [key, disable(child)]),
+    Object.entries(value).map(([key, child]) => [key, rewrite(child, lock)]),
   );
   // A received thumbnail carries details Discord won't take back; its address is enough.
   if (node.type === ComponentType.Thumbnail) node.media = { url: (node.media as { url: string }).url };
   const clickable =
     (node.type === ComponentType.Button && node.style !== ButtonStyle.Link) ||
     node.type === ComponentType.StringSelect;
-  if (clickable) node.disabled = true;
+  if (lock && clickable) node.disabled = true;
   return node;
 }

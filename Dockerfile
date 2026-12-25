@@ -18,6 +18,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# The button icons the bot uploads to Discord.
+COPY assets ./assets
 # The volume mounted here inherits this owner, so the non-root user can write the SQLite file.
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

@@ -24,6 +24,7 @@ import {
 
 import type { ListedBook } from '../bookorbit/api.js';
 import { encodeCustomId } from '../interactions/custom-id.js';
+import type { Icons } from './icons.js';
 import {
   COLOR,
   decodeChoice,
@@ -60,6 +61,8 @@ export interface ListContent {
   /** The search term, when place.searched. */
   term?: string;
   libraryName?: string;
+  /** The bot's own button icons; text is used where one is missing. */
+  icons?: Icons;
 }
 
 export interface ListMessage extends PanelMessage {
@@ -89,15 +92,14 @@ export function listMessage(place: ListPlace, content: ListContent): ListMessage
   const { books, total, covers, term } = content;
   const pages = pageCount(total);
   const first = { ...place, page: 0 };
+  const { icons = {} } = content;
+  const searchLabel = place.searched ? truncate(term ?? 'Search', 70) : 'Search';
   const top = [
-    button(
-      'search',
-      first,
-      place.searched ? `🔍 ${truncate(term ?? '', 70)}` : '🔍 Search',
-      ButtonStyle.Primary,
-    ),
-    ...(place.searched ? [button('clear', { ...first, searched: false }, '✕ Clear')] : []),
-    button('filter', place, 'Filter'),
+    iconButton(button('search', first, searchLabel, ButtonStyle.Primary), searchLabel, icons.search, '🔍'),
+    ...(place.searched
+      ? [iconButton(button('clear', { ...first, searched: false }, 'Clear'), 'Clear', icons.clear, '✕')]
+      : []),
+    iconButton(button('filter', place, 'Filter'), 'Filter', icons.filter),
   ];
   const container = new ContainerBuilder()
     .setAccentColor(COLOR)
@@ -210,6 +212,17 @@ function button(
   style: ButtonStyle = ButtonStyle.Secondary,
 ): ButtonBuilder {
   return new ButtonBuilder().setCustomId(customId(action, place)).setLabel(label).setStyle(style);
+}
+
+/** Puts the bot's icon on the button, or `symbol` before `label` when there is none. */
+function iconButton(
+  button: ButtonBuilder,
+  label: string,
+  id: string | undefined,
+  symbol?: string,
+): ButtonBuilder {
+  if (id !== undefined) return button.setEmoji({ id }).setLabel(label);
+  return button.setLabel(symbol === undefined ? label : `${symbol} ${label}`);
 }
 
 function backToPanel(choice: LibraryChoice): ButtonBuilder {

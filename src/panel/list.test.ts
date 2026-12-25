@@ -325,7 +325,9 @@ describe('while a list loads', () => {
     const replies = await search(bookOrbit);
 
     expect(replies.map((r) => r.kind)).toEqual(['update', 'editReply', 'followUp']);
-    expect(replies[1].payload.components).toEqual(onScreen);
+    const [cover, ...rest] = nodes(replies[1]);
+    expect(cover.accessory).toEqual({ type: 11, media: { url: 'https://cdn.test/cover-6.jpg' } });
+    expect(rest).toEqual(onScreen[0].components.slice(1));
   });
 });
 
@@ -336,5 +338,43 @@ describe('an unused panel', () => {
     await panel.handle(click.interaction, { area: 'panel', action: 'search', args: ['all'] });
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(click.replies.map((r) => r.kind)).toEqual(['deferUpdate', 'editReply', 'deleteReply']);
+  });
+});
+
+describe('a screen that cannot be shown', () => {
+  it('unlocks the old one when Discord refuses the new one', async () => {
+    const click = fakeButton({ customId: 'panel:search:all', components: [{ type: 17, components: [] }] });
+    const edit = click.interaction.editReply.bind(click.interaction);
+    const refused = vi.fn(edit).mockRejectedValueOnce(new Error('refused'));
+    Object.assign(click.interaction, { editReply: refused });
+    const panel = createPanel(new FakeBookOrbit());
+    await expect(
+      panel.handle(click.interaction, { area: 'panel', action: 'search', args: ['all'] }),
+    ).rejects.toThrow('refused');
+    expect(refused).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps paging the old search when a new one fails', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    const member = session(bookOrbit);
+    const found = await member.search('books:query:all:all:0:n', 'melville');
+    bookOrbit.failNext('listBooks', new BookOrbitHttpError(503, 'POST', '/books/query', undefined));
+    await expect(member.search('books:query:all:all:0:s', 'wells')).rejects.toThrow(BookOrbitHttpError);
+    const again = await member.click(control(found, 'Filter').custom_id);
+    const back = await member.click(control(again, '‹ Back to list').custom_id);
+    expect(titles(back)).toEqual(['Moby Dick; Or, The Whale']);
+  });
+});
+
+describe('button icons', () => {
+  it('uses the uploaded icons in place of the text symbols', async () => {
+    const icons = { search: '11', filter: '22', clear: '33' };
+    const click = fakeButton({ customId: 'panel:search:all', components: [] });
+    const panel = createPanel(new FakeBookOrbit(), { icons: () => icons });
+    await panel.handle(click.interaction, { area: 'panel', action: 'search', args: ['all'] });
+    const list = click.replies.at(-1);
+    if (list === undefined) throw new Error('no reply');
+    expect(control(list, 'Search')).toMatchObject({ emoji: { id: '11' } });
+    expect(control(list, 'Filter')).toMatchObject({ emoji: { id: '22' } });
   });
 });
