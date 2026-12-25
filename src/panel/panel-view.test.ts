@@ -58,3 +58,63 @@ describe('panelMessage tiles', () => {
     expect(json).not.toContain(longTitle);
   });
 });
+
+describe('the newest title in its tile', () => {
+  const tileLine = (title: string): string => {
+    const tiles = { total: 1, newest: { title, addedAt: '2026-12-18T12:00:00Z' }, libraries: [] };
+    const message = panelMessage({ kind: 'ready', tiles }, 'all', Date.parse('2026-12-20T12:00:00Z'));
+    const container = JSON.parse(JSON.stringify(message.components[0])) as {
+      components: { content?: string }[];
+    };
+    return (
+      container.components.find((c) => c.content?.startsWith('### ') === true)?.content?.split('\n')[0] ?? ''
+    );
+  };
+  /** The middle tile's headline, without the padding around it. */
+  const headline = (title: string): string => tileLine(title).split(/[\u2000-\u200a]+/)[1] ?? '';
+
+  it.each([
+    ['C** and __init__', '**C\\*\\* and \\_\\_init\\_\\_**'],
+    ['||a|| ~b~ `c`', '**\\|\\|a\\|\\| \\~b\\~ \\`c\\`**'],
+    ['[x](y) <@1>', '**\\[x\\](y) \\<@1\\>**'],
+    ['Back\\slash', '**Back\\\\slash**'],
+  ])('shows %s as written', (title, shown) => {
+    expect(headline(title)).toBe(shown);
+  });
+
+  it('pads the next tile by the title as shown, not counting the backslashes', () => {
+    // "_" and "-" count as the same width, so only the escaping differs between the two.
+    const paddingAfter = (title: string): string[] => tileLine(title).match(/[\u2000-\u200a]+/g) ?? [];
+    expect(paddingAfter('__init__')).toHaveLength(2);
+    expect(paddingAfter('__init__')).toEqual(paddingAfter('--init--'));
+  });
+
+  it('turns line breaks into spaces', () => {
+    expect(headline('Two\r\nLines')).toBe('**Two Lines**');
+  });
+
+  it('cuts a long title at a word end', () => {
+    expect(headline('The Curious Incident of the Dog in the Night-Time')).toBe(
+      '**The Curious Incident of the Dog in…**',
+    );
+  });
+
+  it.each([',', ' \u2013', ' \u2014'])('drops a "%s" left before the "…"', (mark) => {
+    // The last word can't fit, so the cut falls right after the mark.
+    expect(headline(`The Curious Incident of the Dog${mark} Nightingales`)).toBe(
+      '**The Curious Incident of the Dog…**',
+    );
+  });
+
+  it.each(['', '   ', '\n\t'])('shows "–" for a blank title %j', (title) => {
+    expect(headline(title)).toBe('**–**');
+  });
+
+  it('cuts a single very long word mid-word', () => {
+    expect(headline('a'.repeat(80))).toMatch(/^\*\*a+…\*\*$/);
+  });
+
+  it('never splits an emoji', () => {
+    expect(headline('👨‍👩‍👧'.repeat(40))).toMatch(/^\*\*(👨‍👩‍👧)+…\*\*$/u);
+  });
+});

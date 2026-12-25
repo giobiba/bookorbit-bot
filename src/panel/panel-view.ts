@@ -179,7 +179,8 @@ function tileTexts(state: PanelState, now: number): [TileText, TileText, TileTex
   }
   const newest = tiles.newest
     ? {
-        headline: titleForTile(tiles.newest.title),
+        // A blank title would leave an empty pair of bold marks, which Discord shows as "****".
+        headline: tiles.newest.title.trim() === '' ? '–' : titleForTile(tiles.newest.title),
         label: `newest book · ${ageText(tiles.newest.addedAt, now)}`,
       }
     : { headline: '–', label: 'newest book' };
@@ -204,7 +205,8 @@ function statusLine(state: PanelState, libraries: readonly PanelLibrary[]): stri
 
 /** The whole title when it fits the middle column, otherwise its short form (and "…" if even that is too long). */
 export function titleForTile(title: string): string {
-  return fits(title, HEADLINE_STYLE, NEWEST_COLUMN) ? title : shortTitle(title);
+  const oneLine = title.replace(/\s+/g, ' ').trim();
+  return fits(oneLine, HEADLINE_STYLE, NEWEST_COLUMN) ? oneLine : shortTitle(oneLine);
 }
 
 /**
@@ -239,6 +241,7 @@ export function ageText(iso: string, now: number): string {
 export const COLUMNS_PX = [130, 330, 170] as const;
 const NEWEST_COLUMN = 1;
 const BASE_PX = 16;
+const graphemes = new Intl.Segmenter();
 // spaceScale: how wide a space really is next to its font size, measured in Discord. Small text's spaces
 // come out wider than their size says.
 const HEADLINE_STYLE = { prefix: '### ', px: BASE_PX * 1.25, bold: true, spaceScale: 1 };
@@ -279,11 +282,23 @@ function fits(text: string, style: LineStyle, column: number): boolean {
   return textPx(text, style) <= COLUMNS_PX[column] - 4;
 }
 
-/** Cuts text with "…" until it fits in its column. */
+/**
+ * Cuts text that doesn't fit its column and ends it with "…": at a word end where there is one, otherwise
+ * mid-word. Cuts between graphemes, so an emoji is never split.
+ */
 function fit(text: string, style: LineStyle, column: number): string {
-  let t = text;
-  while (t.length > 1 && !fits(t, style, column)) t = `${t.slice(0, -2)}…`;
-  return t;
+  if (fits(text, style, column)) return text;
+  const chars = Array.from(graphemes.segment(text), (s) => s.segment);
+  let end = chars.length - 1;
+  while (end > 1 && !fits(`${chars.slice(0, end).join('')}…`, style, column)) end -= 1;
+  const space = chars.lastIndexOf(' ', end);
+  const cut = chars.slice(0, space > 0 ? space : end).join('');
+  return `${cut.replace(/[\s,;:–—-]+$/, '')}…`;
+}
+
+/** Makes Discord show the text as written instead of reading it as formatting, a link or a mention. */
+function escapeText(text: string): string {
+  return text.replace(/[\\*_~`|<>[\]]/g, '\\$&');
 }
 
 /** Spaces that add up to about `gapPx` pixels on a line of this style. */
@@ -303,7 +318,9 @@ function tileLine(cells: string[], style: LineStyle, shift: readonly number[] = 
   const fitted = cells.map((cell, i) => fit(cell, style, i));
   const text = fitted
     .map((cell, i) => {
-      const shown = style.bold ? `**${cell}**` : cell;
+      // Escaped only now: the backslashes take no room, so widths are measured without them.
+      const escaped = escapeText(cell);
+      const shown = style.bold ? `**${escaped}**` : escaped;
       return i === fitted.length - 1
         ? shown
         : shown + gap(COLUMNS_PX[i] - textPx(cell, style) + shift[i + 1] - shift[i], style);
