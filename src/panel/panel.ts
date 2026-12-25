@@ -4,7 +4,8 @@
 //
 // Replying: the first answer must reach Discord within 3 seconds, so the panel is sent at once with the
 // numbers it has (or "…") and edited when BookOrbit answers. After PANEL_TIMEOUT_MS without an answer, it
-// is edited into the failed state, whose refresh button starts over.
+// is edited into the failed state, whose refresh button starts over. A click made while the panel waits
+// takes over the message: the older answer is then dropped.
 import {
   type ButtonInteraction,
   type ChatInputCommandInteraction,
@@ -47,6 +48,8 @@ export interface Panel {
 export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {}): Panel {
   const data = new PanelData(bookOrbit, options.now);
   const timeoutMs = options.timeoutMs ?? PANEL_TIMEOUT_MS;
+  /** Panels waiting for BookOrbit: panel key to the id of the interaction that will edit it. */
+  const waiting = new Map<string, string>();
 
   /**
    * Shows the panel with what is cached, then, when that is old or missing, edits it once BookOrbit answers
@@ -56,16 +59,22 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
     interaction: ChatInputCommandInteraction | PanelInteraction,
     choice: LibraryChoice,
   ): Promise<void> {
+    const panel = panelKey(interaction);
+    waiting.delete(panel);
     const cached = data.peek();
     if (cached?.fresh === true) {
       await first(interaction, panelMessage({ kind: 'ready', tiles: cached.tiles }, choice));
       return;
     }
+    // Claimed before the first await, so a click handled during it is seen as newer.
+    waiting.set(panel, interaction.id);
     await first(
       interaction,
       panelMessage({ kind: 'loading', ...(cached && { tiles: cached.tiles }) }, choice),
     );
     const state = await settle(cached);
+    if (waiting.get(panel) !== interaction.id) return;
+    waiting.delete(panel);
     await interaction.editReply(panelMessage(state, choice));
   }
 
@@ -109,12 +118,22 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
       if (id.action === 'home' || id.action === 'refresh') {
         await show(interaction, choice);
       } else if (screen !== undefined) {
+        waiting.delete(panelKey(interaction));
         await interaction.update(placeholderMessage(screen, choice));
       } else {
         throw new UserFacingError('EXPIRED');
       }
     },
   };
+}
+
+/**
+ * Which panel message an interaction is about. A click names the /library command that made its message, so
+ * it matches the key the command itself used.
+ */
+function panelKey(interaction: ChatInputCommandInteraction | PanelInteraction): string {
+  if (interaction.isChatInputCommand()) return interaction.id;
+  return interaction.message.interactionMetadata?.id ?? interaction.message.id;
 }
 
 /** The first answer: a private reply to /library, or an update of the panel message for a click. */

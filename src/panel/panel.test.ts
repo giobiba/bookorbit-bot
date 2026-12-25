@@ -228,6 +228,71 @@ describe('opening the panel', () => {
   });
 });
 
+interface SlowRefetch {
+  panel: ReturnType<typeof createPanel>;
+  command: ReturnType<typeof fakeSlashCommand>;
+  opened: Promise<void>;
+  commandId: string;
+  answer: () => void;
+}
+
+describe('a refetch that answers after a newer click on the same panel', () => {
+  /** A panel opened with old numbers, its refetch held back until `answer` is called. */
+  async function openWithSlowRefetch(): Promise<SlowRefetch> {
+    const bookOrbit = new FakeBookOrbit();
+    const panel = createPanel(bookOrbit);
+    await openPanel(panel);
+    vi.advanceTimersByTime(TILES_CACHE_MS);
+    let answer: (total: number) => void = () => undefined;
+    vi.spyOn(bookOrbit, 'countBooks').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const command = fakeSlashCommand({ commandName: 'library' });
+    const opened = panel.open(command.interaction);
+    await vi.advanceTimersByTimeAsync(0);
+    return {
+      panel,
+      command,
+      opened,
+      commandId: command.interaction.id,
+      answer: () => {
+        answer(7);
+      },
+    };
+  }
+
+  it('leaves the screen the member opened meanwhile', async () => {
+    const { panel, command, opened, commandId, answer } = await openWithSlowRefetch();
+    const click = fakeButton({ customId: 'panel:search:all', commandId });
+    await panel.handle(click.interaction, { area: 'panel', action: 'search', args: ['all'] });
+    answer();
+    await opened;
+    expect(command.replies.map((r) => r.kind)).toEqual(['reply']);
+  });
+
+  it('keeps the library picked meanwhile', async () => {
+    const { panel, command, opened, commandId, answer } = await openWithSlowRefetch();
+    const pick = fakeSelect({ customId: 'panel:library', values: ['2'], commandId });
+    const picked = panel.handle(pick.interaction, { area: 'panel', action: 'library', args: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    answer();
+    await Promise.all([opened, picked]);
+    expect(command.replies.map((r) => r.kind)).toEqual(['reply']);
+    expect(control(pick.replies[1], 'Search').custom_id).toBe('panel:search:2');
+  });
+
+  it("still edits when the newer click is on the member's other panel", async () => {
+    const { panel, command, opened, answer } = await openWithSlowRefetch();
+    const click = fakeButton({ customId: 'panel:search:all' });
+    await panel.handle(click.interaction, { area: 'panel', action: 'search', args: ['all'] });
+    answer();
+    await opened;
+    expect(command.replies.map((r) => r.kind)).toEqual(['reply', 'editReply']);
+  });
+});
+
 describe('libraries', () => {
   it('shows the one library in a disabled select, with no status line', async () => {
     const bookOrbit = new FakeBookOrbit();
