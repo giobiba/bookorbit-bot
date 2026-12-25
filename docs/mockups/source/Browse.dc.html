@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Browse the library</title>
+<title>Search and Recently added</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -11,73 +11,44 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <style>
 body{margin:0}
-a{color:#00a8fc;text-decoration:none}a:hover{text-decoration:underline}
-.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:34px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.p{background:#5865f2}.s{background:#4e5058}.d{background:#c62828}.g{background:#1f7a3f}
+.btn{font:500 14px Inter,sans-serif;color:#fff;border:0;border-radius:6px;padding:0 16px;height:34px}
+.p{background:#5865f2}.s{background:#4e5058}.d{background:#c62828}.n{background:#3f4147;color:#dbdee1}
 .note{font:600 11px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f0b232}
-.av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#fff}
-.app{font:600 10px Inter,sans-serif;color:#fff;background:#5865f2;border-radius:3px;padding:1px 5px}
-.sel{display:flex;justify-content:space-between;align-items:center;background:#1e1f22;border:1px solid #1e1f22;border-radius:6px;padding:9px 12px;color:#b5bac1;font-size:14px}
-.row{display:flex;gap:12px;align-items:center}
+.card{background:#2b2d31;border:1px solid #3f4147;border-left:4px solid #e07a2e;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.br{display:flex;flex-wrap:wrap;gap:8px}.hr{height:1px;background:#3f4147}
+.hd{display:flex;justify-content:space-between;align-items:baseline;color:#f2f3f5;font-size:17px}.hd span{font-size:13px;color:#b5bac1}
+.bk{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .cv{width:32px;height:48px;border-radius:3px;flex:none}
-.opt{font:500 14px Inter,sans-serif;color:#f2f3f5;background:#4e5058;border-radius:4px;padding:1px 6px}
+.t{font-weight:600;color:#f2f3f5}.big{font-size:18px;font-weight:700}.m{font-size:13px;color:#b5bac1}
+.sel{display:flex;justify-content:space-between;background:#1e1f22;border-radius:6px;padding:9px 12px;color:#b5bac1;font-size:14px}
+.modal{background:#313338;border:1px solid #5865f2;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.in{background:#1e1f22;border-radius:4px;padding:9px 12px;color:#f2f3f5}
+.menu{background:#2b2d31;border:1px solid #1e1f22;border-radius:8px}.menu>div{padding:8px 12px}
+.chip{font:500 12px Inter,sans-serif;background:#3f4147;border-radius:4px;padding:2px 8px}
+.cover{width:96px;height:144px;flex:none;border-radius:4px;background:#c08a3e;display:flex;align-items:flex-end;padding:8px;box-sizing:border-box;font:700 11px Inter,sans-serif;color:#2b1a05}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}.l{color:#b5bac1;font-weight:600;font-size:12px}
+.how{font-size:13px;color:#b5bac1;display:flex;flex-direction:column;gap:4px}
 </style>
 </helmet>
-<div style="width: 680px; height: 1280px; box-sizing: border-box; background: #313338; color: #dbdee1; font-family: Inter, sans-serif; font-size: 15px; line-height: 1.4; padding: 28px 24px; display: flex; flex-direction: column; gap: 18px">
-  <div style="display: flex; align-items: center; gap: 8px; color: #f2f3f5; font-weight: 600; font-size: 16px; padding-bottom: 14px; border-bottom: 1px solid #3f4147"><span style="color: #949ba4; font-size: 22px; font-weight: 400">#</span>books</div>
-
-  <div class="note">1 · Browse from the panel, with filter selects</div>
-  <div style="margin-left: 52px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
-    <div class="sel"><span>Genre or tag: Classics</span><span aria-hidden="true">⌄</span></div>
-    <div class="sel"><span>Sort: Recently added</span><span aria-hidden="true">⌄</span></div>
-  </div>
-
-  <div class="note">2 · Paged list: 5 books per page, pick one to open it</div>
-  <div style="display: flex; gap: 12px">
-    <div class="av" style="background: #e07a2e">BO</div>
-    <div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
-      <div style="display: flex; align-items: center; gap: 6px"><span style="color: #f2f3f5; font-weight: 600">BookOrbit</span><span class="app">APP</span><span style="font-size: 12px; color: #949ba4">Today at 15:06</span></div>
-      <div style="background: #2b2d31; border: 1px solid #3f4147; border-left: 4px solid #e07a2e; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
-          <div style="font-size: 17px; font-weight: 700; color: #f2f3f5">Fiction · Classics</div>
-          <div style="font-size: 13px; color: #b5bac1">23 books · page 1 of 5</div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 10px">
-          <div class="row"><div class="cv" style="background: #c08a3e"></div><div><div style="font-weight: 600; color: #f2f3f5">1. Dune</div><div style="font-size: 13px; color: #b5bac1">Frank Herbert · 1965 · EPUB, Audiobook</div></div></div>
-          <div class="row"><div class="cv" style="background: #4a6fa5"></div><div><div style="font-weight: 600; color: #f2f3f5">2. The Left Hand of Darkness</div><div style="font-size: 13px; color: #b5bac1">Ursula K. Le Guin · 1969 · EPUB</div></div></div>
-          <div class="row"><div class="cv" style="background: #7a4b8c"></div><div><div style="font-weight: 600; color: #f2f3f5">3. Foundation</div><div style="font-size: 13px; color: #b5bac1">Isaac Asimov · 1951 · EPUB, PDF</div></div></div>
-          <div class="row"><div class="cv" style="background: #3d7a5a"></div><div><div style="font-weight: 600; color: #f2f3f5">4. Neuromancer</div><div style="font-size: 13px; color: #b5bac1">William Gibson · 1984 · Audiobook</div></div></div>
-          <div class="row"><div class="cv" style="background: #a5483f"></div><div><div style="font-weight: 600; color: #f2f3f5">5. Fahrenheit 451</div><div style="font-size: 13px; color: #b5bac1">Ray Bradbury · 1953 · EPUB</div></div></div>
-        </div>
-        <div style="height: 1px; background: #3f4147"></div>
-        <div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px">
-          <button class="btn s" style="opacity: .5" aria-label="Previous page">‹ Prev</button>
-          <button class="btn s" style="background: #3f4147; color: #dbdee1">1 / 5</button>
-          <button class="btn s" aria-label="Next page">Next ›</button>
-          <button class="btn s">‹ Back to panel</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="note">3 · The select menu opened</div>
-  <div style="margin-left: 52px; background: #2b2d31; border: 1px solid #1e1f22; border-radius: 8px; overflow: hidden; font-size: 14px">
-    <div style="padding: 9px 12px; background: #404249"><div style="color: #f2f3f5; font-weight: 500">Dune</div><div style="font-size: 12px; color: #b5bac1">Frank Herbert · 1965</div></div>
-    <div style="padding: 9px 12px"><div style="color: #f2f3f5; font-weight: 500">The Left Hand of Darkness</div><div style="font-size: 12px; color: #b5bac1">Ursula K. Le Guin · 1969</div></div>
-    <div style="padding: 9px 12px"><div style="color: #f2f3f5; font-weight: 500">Foundation</div><div style="font-size: 12px; color: #b5bac1">Isaac Asimov · 1951</div></div>
-  </div>
-
+<div id="board" style="width:680px;height:2321px;box-sizing:border-box;background:#313338;color:#dbdee1;font-family:Inter,sans-serif;font-size:15px;line-height:1.4;padding:28px 24px;display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;gap:8px;color:#f2f3f5;font-weight:600;font-size:16px;padding-bottom:14px;border-bottom:1px solid #3f4147"><span style="color:#949ba4">#</span>books</div>
+  <div class="note">1 · Search opens the list: newest added first, 5 per page</div>
+  <div class="card"><div class="br"><button class="btn p">🔍 Search</button><button class="btn s">Filter</button></div><div class="hd"><b>All libraries</b><span>23 books · newest first</span></div><div class="bk"><div><div class="t">1. Project Hail Mary</div><div class="m">Andy Weir · 2021 · EPUB, Audiobook</div></div><div class="cv" style="background:#c08a3e"></div></div><div class="bk"><div><div class="t">2. Piranesi</div><div class="m">Susanna Clarke · 2020 · EPUB</div></div><div class="cv" style="background:#4a6fa5"></div></div><div class="bk"><div><div class="t">3. Dune</div><div class="m">Frank Herbert · 1965 · EPUB, Audiobook</div></div><div class="cv" style="background:#7a4b8c"></div></div><div class="bk"><div><div class="t">4. The Left Hand of Darkness</div><div class="m">Ursula K. Le Guin · 1969 · EPUB</div></div><div class="cv" style="background:#3d7a5a"></div></div><div class="bk"><div><div class="t">5. Foundation</div><div class="m">Isaac Asimov · 1951 · EPUB, PDF</div></div><div class="cv" style="background:#a5483f"></div></div><div class="hr"></div><div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div><div class="br"><button class="btn s" style="opacity:.5">‹ Prev</button><button class="btn n">1 / 5</button><button class="btn s">Next ›</button><button class="btn s">‹ Back to panel</button></div></div>
+  <div class="note">2 · Search opens a one-field popup</div>
+  <div class="modal"><div class="t big">Search the library</div><div class="m">Title, author or ISBN</div><div class="in">dune</div><div class="br" style="justify-content:flex-end"><button class="btn n">Cancel</button><button class="btn p">Submit</button></div></div>
+  <div class="note">3 · The list updates in place; Clear appears</div>
+  <div class="card"><div class="br"><button class="btn p">🔍 dune</button><button class="btn s">✕ Clear</button><button class="btn s">Filter</button></div><div class="hd"><b>Results for “dune”</b><span>4 books · newest first</span></div><div class="bk"><div><div class="t">1. Dune: The Graphic Novel, Book 1</div><div class="m">Brian Herbert · 2020 · PDF</div></div><div class="cv" style="background:#4a6fa5"></div></div><div class="bk"><div><div class="t">2. Children of Dune</div><div class="m">Frank Herbert · 1976 · EPUB</div></div><div class="cv" style="background:#3d7a5a"></div></div><div class="bk"><div><div class="t">3. Dune Messiah</div><div class="m">Frank Herbert · 1969 · EPUB</div></div><div class="cv" style="background:#a5483f"></div></div><div class="bk"><div><div class="t">4. Dune</div><div class="m">Frank Herbert · 1965 · EPUB, Audiobook</div></div><div class="cv" style="background:#7a4b8c"></div></div><div class="hr"></div><div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div><div class="br"><button class="btn s" style="opacity:.5">‹ Prev</button><button class="btn n">1 / 1</button><button class="btn s" style="opacity:.5">Next ›</button><button class="btn s">‹ Back to panel</button></div></div>
+  <div class="note">4 · The dropdown picks a book and opens its card</div>
+  <div class="menu"><div><div class="t">Dune: The Graphic Novel, Book 1</div><div class="m">Brian Herbert · 2020</div></div><div><div class="t">Children of Dune</div><div class="m">Frank Herbert · 1976</div></div><div><div class="t">Dune Messiah</div><div class="m">Frank Herbert · 1969</div></div><div><div class="t">Dune</div><div class="m">Frank Herbert · 1965</div></div></div>
+  <div class="note">5 · Recently added: the same view, last 30 days only</div>
+  <div class="card"><div class="br"><button class="btn p">🔍 Search</button><button class="btn s">Filter</button></div><div class="hd"><b>Recently added</b><span>2 books · last 30 days</span></div><div class="bk"><div><div class="t">1. Project Hail Mary</div><div class="m">Andy Weir · 2021 · EPUB, Audiobook</div></div><div class="cv" style="background:#c08a3e"></div></div><div class="bk"><div><div class="t">2. Piranesi</div><div class="m">Susanna Clarke · 2020 · EPUB</div></div><div class="cv" style="background:#4a6fa5"></div></div><div class="hr"></div><div class="sel"><span>Open a book from this page…</span><span aria-hidden="true">⌄</span></div><div class="br"><button class="btn s" style="opacity:.5">‹ Prev</button><button class="btn n">1 / 1</button><button class="btn s" style="opacity:.5">Next ›</button><button class="btn s">‹ Back to panel</button></div></div>
+  <div class="note">6 · Filter, until its own issue (#100)</div>
+  <div class="card"><div class="t big">Filter</div><div class="m">Coming soon.</div><div class="hr"></div><div class="br"><button class="btn s">‹ Back to list</button></div></div>
   <div class="note">How it maps to Discord</div>
-  <div style="font-size: 13px; color: #b5bac1; display: flex; flex-direction: column; gap: 4px">
-    <div>Prev / Next edit the same message in place; the page number is a disabled button used as a label.</div>
-    <div>Pages come from BookOrbit’s paged book query. A String Select holds up to 25 options, so one page lists at most 25 books (5 to 10 reads best).</div>
-    <div>The two filter selects sit above the list in the same message (5 rows per message: 2 selects, list select, buttons).</div>
-    <div>Picking a book opens the same card as board 1.</div>
-  </div>
+  <div class="how"><div>A message cannot hold a text field, so Search is a button that opens a modal.</div><div>Each book is a Section with its cover as a Thumbnail, which Discord puts on the right.</div><div>Both lists follow the library picked on the panel.</div></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":1280}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":680,"height":2321}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
