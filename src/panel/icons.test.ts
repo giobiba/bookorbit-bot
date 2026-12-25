@@ -1,7 +1,7 @@
 import { type ApplicationEmojiManager, Collection } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadIcons } from './icons.js';
+import { isRejectedIcon, loadIcons } from './icons.js';
 
 describe('loadIcons', () => {
   it('uploads only the icons the application does not have', async () => {
@@ -22,5 +22,12 @@ describe('loadIcons', () => {
     for (const [{ attachment }] of create.mock.calls) {
       expect(attachment.subarray(1, 4).toString()).toBe('PNG');
     }
+  });
+});
+
+describe('isRejectedIcon', () => {
+  it('tells an unknown emoji from other errors', () => {
+    expect(isRejectedIcon(new Error('components[0].emoji.id[BUTTON_COMPONENT_INVALID_EMOJI]'))).toBe(true);
+    expect(isRejectedIcon(new Error('Unknown interaction'))).toBe(false);
   });
 });

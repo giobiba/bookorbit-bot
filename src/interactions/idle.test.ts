@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { createIdleDeleter, IDLE_DELETE_MS } from './idle.js';
+import { createIdleDeleter, IDLE_DELETE_MS, TOKEN_USABLE_MS } from './idle.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -59,5 +59,29 @@ describe('createIdleDeleter', () => {
     const idle = createIdleDeleter();
     await idle.use('m', done, { deleteReply: () => Promise.reject(new Error('Unknown Message')) });
     await vi.advanceTimersByTimeAsync(IDLE_DELETE_MS);
+  });
+});
+
+describe('the interaction used to delete', () => {
+  it('is the newest answered one, also when its handler failed', async () => {
+    const idle = createIdleDeleter();
+    const [first, failed] = [interaction(), { ...interaction(), replied: true }];
+    await idle.use('m', done, first);
+    await expect(idle.use('m', () => Promise.reject(new Error('no')), failed)).rejects.toThrow('no');
+    await vi.advanceTimersByTimeAsync(IDLE_DELETE_MS);
+    expect(failed.deleteReply).toHaveBeenCalledOnce();
+    expect(first.deleteReply).not.toHaveBeenCalled();
+  });
+
+  it('is used before it gets too old, however often a form is opened', async () => {
+    const idle = createIdleDeleter();
+    const first = interaction();
+    await idle.use('m', done, first);
+    for (let minute = 4; minute <= 12; minute += 4) {
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      await idle.use('m', done);
+    }
+    await vi.advanceTimersByTimeAsync(TOKEN_USABLE_MS - 12 * 60_000);
+    expect(first.deleteReply).toHaveBeenCalledOnce();
   });
 });

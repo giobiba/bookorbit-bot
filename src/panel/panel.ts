@@ -21,7 +21,7 @@ import type { CustomId } from '../interactions/custom-id.js';
 import { createIdleDeleter } from '../interactions/idle.js';
 import { logger } from '../shared/logger.js';
 import { UserFacingError } from '../shared/user-errors.js';
-import type { Icons } from './icons.js';
+import { type Icons, isRejectedIcon } from './icons.js';
 import { createBookList } from './list.js';
 import { PanelData } from './panel-data.js';
 import {
@@ -42,6 +42,8 @@ export interface PanelOptions {
   now?: () => number;
   /** Read on every list, as the icons arrive after the bot has logged in. */
   icons?: () => Icons;
+  /** Discord refused a message because of one of those icons. */
+  onIconsRejected?: () => void;
 }
 
 type PanelInteraction = ButtonInteraction | StringSelectMenuInteraction;
@@ -66,8 +68,13 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
     {
       claim: (message, id) => waiting.set(message, id),
       holds: (message, id) => waiting.get(message) === id,
+      release: (message) => waiting.delete(message),
     },
-    (id) => data.peek()?.tiles.libraries.find((l) => l.id === id)?.name,
+    async (id) => {
+      // Nothing is cached after a restart; without BookOrbit the heading just says "Library".
+      const tiles = data.peek()?.tiles ?? (await data.load().catch(() => undefined));
+      return tiles?.libraries.find((l) => l.id === id)?.name;
+    },
     options.icons ?? (() => ({})),
   );
 
@@ -95,7 +102,16 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
     const state = await settle(cached);
     if (waiting.get(panel) !== interaction.id) return;
     waiting.delete(panel);
-    await interaction.editReply(panelMessage(state, choice));
+    try {
+      await interaction.editReply(panelMessage(state, choice));
+    } catch (err) {
+      // The loading panel is locked. The failed state has a refresh button.
+      const failed = panelMessage({ kind: 'failed', ...(cached && { tiles: cached.tiles }) }, choice);
+      await interaction.editReply(failed).catch((retryErr: unknown) => {
+        logger.warn({ err: retryErr }, 'could not unlock the panel');
+      });
+      throw err;
+    }
   }
 
   /** The loaded state, or the failed one when BookOrbit errors or is slower than the timeout. */
@@ -150,6 +166,14 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
     }
   }
 
+  /** Passes errors on, after telling when an icon was the reason. */
+  function watchIcons(work: Promise<void>): Promise<void> {
+    return work.catch((err: unknown) => {
+      if (isRejectedIcon(err)) options.onIconsRejected?.();
+      throw err;
+    });
+  }
+
   return {
     open: (interaction) => idle.use(panelKey(interaction), () => show(interaction, 'all'), interaction),
 
@@ -158,13 +182,17 @@ export function createPanel(bookOrbit: BookOrbitApi, options: PanelOptions = {})
       const opensForm = id.area === 'books' && id.action === 'search';
       return idle.use(
         panelKey(interaction),
-        () => click(interaction, id),
+        () => watchIcons(click(interaction, id)),
         opensForm ? undefined : interaction,
       );
     },
 
     submit: (interaction, id) =>
-      idle.use(panelKey(interaction), () => list.submit(interaction, panelKey(interaction), id), interaction),
+      idle.use(
+        panelKey(interaction),
+        () => watchIcons(list.submit(interaction, panelKey(interaction), id)),
+        interaction,
+      ),
   };
 }
 

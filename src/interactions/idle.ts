@@ -5,9 +5,13 @@ import { logger } from '../shared/logger.js';
 
 /** How long a panel may sit unused before it is deleted. */
 export const IDLE_DELETE_MS = 5 * 60_000;
+/** How long after an interaction it can still delete: Discord's 15 minutes, with a margin. */
+export const TOKEN_USABLE_MS = 14 * 60_000;
 
 export interface Deletable {
   deleteReply(): Promise<unknown>;
+  replied?: boolean;
+  deferred?: boolean;
 }
 
 export interface IdleDeleter {
@@ -20,19 +24,35 @@ export interface IdleDeleter {
 }
 
 export function createIdleDeleter(afterMs: number = IDLE_DELETE_MS): IdleDeleter {
-  const messages = new Map<string, { interaction: Deletable; timer?: NodeJS.Timeout; busy: number }>();
+  interface Entry {
+    interaction: Deletable;
+    /** When the interaction can no longer delete. */
+    expiresAt: number;
+    timer?: NodeJS.Timeout;
+    busy: number;
+  }
+  const messages = new Map<string, Entry>();
+
+  function record(message: string, interaction: Deletable): void {
+    const expiresAt = Date.now() + TOKEN_USABLE_MS;
+    const entry = messages.get(message);
+    if (entry === undefined) messages.set(message, { interaction, expiresAt, busy: 0 });
+    else Object.assign(entry, { interaction, expiresAt });
+  }
 
   function countDown(message: string): void {
     const entry = messages.get(message);
     if (entry === undefined || entry.busy > 0) return;
     clearTimeout(entry.timer);
+    // Sooner than usual when the interaction would be too old by then.
+    const wait = Math.max(0, Math.min(afterMs, entry.expiresAt - Date.now()));
     entry.timer = setTimeout(() => {
       messages.delete(message);
       entry.interaction.deleteReply().catch((err: unknown) => {
         // Usually the member dismissed it already.
         logger.debug({ err }, 'could not delete an unused panel');
       });
-    }, afterMs);
+    }, wait);
     // A pending deletion must not keep the bot running.
     entry.timer.unref();
   }
@@ -44,14 +64,14 @@ export function createIdleDeleter(afterMs: number = IDLE_DELETE_MS): IdleDeleter
         clearTimeout(known.timer);
         known.busy += 1;
       }
+      let succeeded = false;
       try {
         await handle();
-        if (answered !== undefined) {
-          const entry = messages.get(message);
-          if (entry === undefined) messages.set(message, { interaction: answered, busy: 0 });
-          else entry.interaction = answered;
-        }
+        succeeded = true;
       } finally {
+        // A handler that failed may still have answered, and then its interaction is the newest.
+        if (answered !== undefined && (succeeded || answered.replied === true || answered.deferred === true))
+          record(message, answered);
         if (known !== undefined) known.busy -= 1;
         countDown(message);
       }

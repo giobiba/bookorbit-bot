@@ -1,6 +1,6 @@
 // Starts the bot: loads config, registers the slash commands, logs the Discord client in
 // and routes interactions.
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { type ApplicationEmojiManager, Client, Events, GatewayIntentBits } from 'discord.js';
 
 import { BookOrbitClient } from './bookorbit/client.js';
 import { createSafeFetch } from './bookorbit/safety.js';
@@ -35,8 +35,20 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     apiKey: config.bookorbit.apiKey,
     fetch: createSafeFetch(config.bookorbit.safety),
   });
+  // Buttons show text until the icons are there, and for good when they can't be uploaded.
   let icons: Icons = {};
-  const panel = createPanel(bookOrbit, { icons: () => icons });
+  let emojis: ApplicationEmojiManager | undefined;
+  const refreshIcons = (): void => {
+    const manager = emojis;
+    if (manager === undefined) return;
+    icons = {};
+    void (async () => {
+      icons = await loadIcons(manager);
+    })().catch((err: unknown) => {
+      logger.warn({ err }, 'could not load the button icons');
+    });
+  };
+  const panel = createPanel(bookOrbit, { icons: () => icons, onIconsRejected: refreshIcons });
   const handleInteraction = createInteractionHandler({ panel });
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -46,12 +58,8 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   });
   client.once(Events.ClientReady, (ready) => {
     logger.info({ bot: ready.user.tag, servers: ready.guilds.cache.size }, 'discord ready');
-    // Buttons show text until the icons are there, and for good when they can't be uploaded.
-    void (async () => {
-      icons = await loadIcons(ready.application.emojis);
-    })().catch((err: unknown) => {
-      logger.warn({ err }, 'could not load the button icons');
-    });
+    emojis = ready.application.emojis;
+    refreshIcons();
     if (guildId !== undefined) return;
     // Global registration: drop copies left on single servers by an earlier one-server run.
     clearGuildCommands({ token, clientId, guildIds: [...ready.guilds.cache.keys()] }).catch(

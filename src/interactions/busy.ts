@@ -23,11 +23,13 @@ export interface InPlaceInteraction {
 /**
  * Disables the message's buttons and dropdowns, waits for `load`, and shows what it returns. Nothing is
  * shown when it returns undefined (a newer click owns the message). When it fails, what was on screen is
- * unlocked again and the error passed on, so the member hears about it and can retry.
+ * unlocked again and the error passed on, so the member hears about it and can retry. `holds` says whether
+ * this interaction still owns the message; when it does not, the newer screen is left alone.
  */
 export async function loadInPlace(
   interaction: InPlaceInteraction,
   load: () => Promise<MessageEditOptions | undefined>,
+  holds: () => boolean,
 ): Promise<void> {
   const before = snapshot(interaction.message);
   if (before.length === 0) await interaction.deferUpdate();
@@ -36,7 +38,7 @@ export async function loadInPlace(
     const next = await load();
     if (next !== undefined) await interaction.editReply(next);
   } catch (err) {
-    if (before.length > 0) await unlock(interaction, before);
+    if (before.length > 0 && holds()) await unlock(interaction, before);
     throw err;
   }
 }

@@ -248,14 +248,23 @@ export class BookOrbitClient implements BookOrbitApi {
         : [{ type: 'rule', field: 'addedAt', operator: 'withinLast', value: addedWithinDays }]),
     ];
     const path = libraryId === undefined ? '/books/query' : `/libraries/${libraryId}/books`;
-    const result = await this.#send('POST', path, listedPageSchema, {
-      body: {
-        ...(query === '' || isbn !== undefined ? {} : { q: query }),
-        ...(rules.length === 0 ? {} : { filter: { type: 'group', join: 'AND', rules } }),
-        sort: [{ field: 'addedAt', dir: 'desc' }],
-        pagination: { page, size: pageSize },
-      },
-    });
+    const ask = (text: string, filter: typeof rules): Promise<z.infer<typeof listedPageSchema>> =>
+      this.#send('POST', path, listedPageSchema, {
+        body: {
+          ...(text === '' ? {} : { q: text }),
+          ...(filter.length === 0 ? {} : { filter: { type: 'group', join: 'AND', rules: filter } }),
+          sort: [{ field: 'addedAt', dir: 'desc' }],
+          pagination: { page, size: pageSize },
+        },
+      });
+    let result = await ask(isbn === undefined ? query : '', rules);
+    // No book has that ISBN: the digits may be a title.
+    if (isbn !== undefined && result.total === 0) {
+      result = await ask(
+        query,
+        rules.filter((r) => r.field !== 'isbn'),
+      );
+    }
     return {
       total: result.total,
       books: result.items.map((card) => ({
@@ -268,12 +277,12 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async getThumbnail(bookId: number): Promise<Uint8Array | undefined> {
-    const { baseUrl, apiKey, fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
+    const { baseUrl, apiKey } = this.#options;
     const path = `/books/${bookId}/thumbnail`;
-    const response = await fetch(new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`), {
+    const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`);
+    const response = await this.#fetchRetrying(path, url, {
       method: 'GET',
       headers: { authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.ok) return new Uint8Array(await response.arrayBuffer());
     await response.body?.cancel();
@@ -371,33 +380,39 @@ export class BookOrbitClient implements BookOrbitApi {
   }
 
   async #request(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<Answer> {
-    const { baseUrl, apiKey, fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
+    const { baseUrl, apiKey } = this.#options;
     const url = new URL(`${baseUrl.replace(/\/+$/, '')}/api/v1${path}`);
     for (const [name, value] of Object.entries(options.query ?? {}))
       url.searchParams.set(name, String(value));
     const headers: Record<string, string> = { authorization: `Bearer ${apiKey}`, accept: 'application/json' };
     if (options.body !== undefined) headers['content-type'] = 'application/json';
 
+    const response = await this.#fetchRetrying(path, url, {
+      method,
+      headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    });
+    const data = await readJson(response);
+    if (response.ok) return { data, dryRun: response.headers.get('x-bookorbit-dry-run') === '1' };
+    if (response.status === 404 && options.notFound) {
+      throw new BookOrbitNotFoundError(options.notFound.kind, options.notFound.id);
+    }
+    throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
+  }
+
+  /** One request, waiting and asking again on a 429. */
+  async #fetchRetrying(path: string, url: URL, init: RequestInit & { method: string }): Promise<Response> {
+    const { fetch, timeoutMs = REQUEST_TIMEOUT_MS } = this.#options;
     for (let attempt = 0; ; attempt++) {
-      const response = await fetch(url, {
-        method,
-        headers,
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
-        await response.body?.cancel();
-        const waitMs = retryAfterMs(response.headers.get('retry-after'));
-        logger.warn({ method, path, waitMs, attempt: attempt + 1 }, 'BookOrbit rate limit, retrying');
-        await sleep(waitMs);
-        continue;
-      }
-      const data = await readJson(response);
-      if (response.ok) return { data, dryRun: response.headers.get('x-bookorbit-dry-run') === '1' };
-      if (response.status === 404 && options.notFound) {
-        throw new BookOrbitNotFoundError(options.notFound.kind, options.notFound.id);
-      }
-      throw new BookOrbitHttpError(response.status, method, path, errorCodeOf(data));
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) return response;
+      await response.body?.cancel();
+      const waitMs = retryAfterMs(response.headers.get('retry-after'));
+      logger.warn(
+        { method: init.method, path, waitMs, attempt: attempt + 1 },
+        'BookOrbit rate limit, retrying',
+      );
+      await sleep(waitMs);
     }
   }
 }

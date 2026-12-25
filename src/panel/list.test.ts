@@ -387,3 +387,33 @@ describe('long text', () => {
     expect(JSON.stringify(found.payload)).not.toContain('a'.repeat(30));
   });
 });
+
+describe('an older click that fails', () => {
+  it('leaves the newer screen alone', async () => {
+    const bookOrbit = new FakeBookOrbit();
+    let fail: (err: Error) => void = () => undefined;
+    vi.spyOn(bookOrbit, 'listBooks').mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const panel = createPanel(bookOrbit);
+    const id = { area: 'panel', action: 'search', args: ['all'] };
+    const older = fakeButton({
+      customId: 'panel:search:all',
+      components: [{ type: 17, components: [] }],
+      commandId: 'c',
+    });
+    const newer = fakeButton({
+      customId: 'panel:search:all',
+      components: [{ type: 17, components: [] }],
+      commandId: 'c',
+    });
+    const first = panel.handle(older.interaction, id);
+    await panel.handle(newer.interaction, id);
+    fail(new Error('timed out'));
+    await expect(first).rejects.toThrow('timed out');
+    // Only the lock: nothing puts the old screen back.
+    expect(older.replies).toHaveLength(1);
+  });
+});

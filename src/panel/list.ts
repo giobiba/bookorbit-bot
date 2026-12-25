@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 
 import type { BookOrbitApi, ListedBook } from '../bookorbit/api.js';
+import { TtlCache } from '../bookorbit/ttl-cache.js';
 import { loadInPlace } from '../interactions/busy.js';
 import type { CustomId } from '../interactions/custom-id.js';
 import { logger } from '../shared/logger.js';
@@ -32,6 +33,8 @@ import {
 
 /** Most messages whose search term is remembered; the oldest is forgotten first. */
 export const MAX_REMEMBERED_TERMS = 1_000;
+/** How long a padded cover is reused; a cover changed in BookOrbit shows up after this. */
+export const COVER_CACHE_MS = 10 * 60_000;
 
 type Click = ButtonInteraction | StringSelectMenuInteraction;
 /** A submitted form that was opened from a message, so it can edit that message. */
@@ -44,6 +47,8 @@ type ModalMessageSubmit = ModalSubmitInteraction & {
 export interface Claims {
   claim(message: string, interactionId: string): void;
   holds(message: string, interactionId: string): boolean;
+  /** Forgets the claim: nothing still loading may edit the message. */
+  release(message: string): void;
 }
 
 export interface BookList {
@@ -58,10 +63,17 @@ export interface BookList {
 export function createBookList(
   bookOrbit: BookOrbitApi,
   claims: Claims,
-  libraryName: (id: number) => string | undefined,
+  libraryName: (id: number) => Promise<string | undefined>,
   icons: () => Icons,
 ): BookList {
   const terms = new Map<string, string>();
+  // Padding a cover takes processor time that holds up everyone else, so each is done once in a while.
+  const squared = new TtlCache<number, Buffer | undefined>(COVER_CACHE_MS);
+
+  async function cover(bookId: number): Promise<Buffer | undefined> {
+    const image = await bookOrbit.getThumbnail(bookId);
+    return image === undefined ? undefined : squareCover(image);
+  }
 
   function remember(message: string, term: string): void {
     terms.delete(message);
@@ -84,8 +96,8 @@ export function createBookList(
         .filter((b) => b.hasCover)
         .map(async (b) => {
           try {
-            const image = await bookOrbit.getThumbnail(b.id);
-            if (image !== undefined) found.set(b.id, squareCover(image));
+            const image = await squared.get(b.id, () => cover(b.id));
+            if (image !== undefined) found.set(b.id, image);
           } catch (err) {
             // The list is still useful without a picture, also when it is not one we can read.
             logger.warn({ err, bookId: b.id }, 'could not load a cover');
@@ -118,8 +130,8 @@ export function createBookList(
       result = await fetchPage(page);
     }
     const images = await covers(result.books);
+    const name = place.choice === 'all' ? undefined : await libraryName(place.choice);
     if (!claims.holds(message, interaction.id)) return undefined;
-    const name = place.choice === 'all' ? undefined : libraryName(place.choice);
     return listMessage(
       { ...place, page },
       {
@@ -139,7 +151,15 @@ export function createBookList(
   ): Promise<void> {
     const term = termFor(message, place);
     claims.claim(message, interaction.id);
-    await loadInPlace(interaction, () => load(interaction, message, place, term));
+    try {
+      await loadInPlace(
+        interaction,
+        () => load(interaction, message, place, term),
+        () => claims.holds(message, interaction.id),
+      );
+    } finally {
+      if (claims.holds(message, interaction.id)) claims.release(message);
+    }
   }
 
   return {
@@ -164,7 +184,7 @@ export function createBookList(
           return;
         case 'filter':
         case 'pick':
-          claims.claim(message, interaction.id);
+          claims.release(message);
           await interaction.update(listPlaceholder(id.action === 'pick' ? 'Book' : 'Filter', place));
           return;
         default:

@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 import type { ApplicationEmojiManager } from 'discord.js';
 
+import { logger } from '../shared/logger.js';
+
 export const ICON_NAMES = ['search', 'filter', 'clear'] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -22,10 +24,23 @@ export async function loadIcons(emojis: ApplicationEmojiManager): Promise<Icons>
   const icons: Icons = {};
   for (const name of ICON_NAMES) {
     const emojiName = `bookorbit_${name}`;
-    const emoji =
-      uploaded.find((e) => e.name === emojiName) ??
-      (await emojis.create({ name: emojiName, attachment: await readFile(new URL(`${name}.png`, FOLDER)) }));
-    icons[name] = emoji.id;
+    try {
+      const emoji =
+        uploaded.find((e) => e.name === emojiName) ??
+        (await emojis.create({
+          name: emojiName,
+          attachment: await readFile(new URL(`${name}.png`, FOLDER)),
+        }));
+      icons[name] = emoji.id;
+    } catch (err) {
+      // The other icons still work; this button shows text.
+      logger.warn({ err, icon: name }, 'could not upload a button icon');
+    }
   }
   return icons;
+}
+
+/** Whether Discord refused a message because it names an emoji it does not have, such as a removed icon. */
+export function isRejectedIcon(err: unknown): boolean {
+  return err instanceof Error && err.message.includes('INVALID_EMOJI');
 }

@@ -692,6 +692,14 @@ describe('listBooks', () => {
     });
   });
 
+  it('searches the digits as text when no book has that ISBN', async () => {
+    const { client, sent } = clientFor({ 'POST /books/query': { body: { items: [], total: 0 } } });
+    await client.listBooks({ query: '1234567890', page: 0, pageSize: 5 });
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1].body).toEqual({ q: '1234567890', sort, pagination: { page: 0, size: 5 } });
+  });
+
   it("gives an empty page for a library the bot can't open", async () => {
     const { client, sent } = clientFor({ 'GET /libraries': { body: [{ id: 1, name: 'Fiction' }] } });
     expect(await client.listBooks({ libraryId: 9, page: 0, pageSize: 5 })).toEqual({ books: [], total: 0 });
