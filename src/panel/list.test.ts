@@ -61,7 +61,7 @@ function control(reply: RecordedReply, label: string): Control {
 
 /** The titles listed on the page. */
 function titles(reply: RecordedReply): string[] {
-  return texts(reply).flatMap((t) => /^(?!###)(.*)\n-# /.exec(t)?.slice(1) ?? []);
+  return texts(reply).flatMap((t) => /^(?!\*\*)(.*)\n-# /.exec(t)?.slice(1) ?? []);
 }
 
 interface Member {
@@ -118,7 +118,7 @@ describe('the list', () => {
     expect(list.kind).toBe('editReply');
     expect(titles(list)).toHaveLength(5);
     expect(titles(list).slice(0, 2)).toEqual(['Moby Dick; Or, The Whale', 'Frankenstein']);
-    expect(texts(list).join('\n')).toContain('### All libraries\n-# 7 books · newest first');
+    expect(texts(list).join('\n')).toContain('**All libraries**\n-# 7 books · newest first');
     expect(control(list, '‹ Prev').disabled).toBe(true);
     expect(control(list, '1 / 2').disabled).toBe(true);
     expect(control(list, '‹ Back to panel').custom_id).toBe('panel:home:all');
@@ -166,7 +166,7 @@ describe('the list', () => {
     await vi.runAllTimersAsync();
     const list = await member.click('panel:search:2');
     expect(titles(list)).toEqual(['Staff Handbook']);
-    expect(texts(list).join('\n')).toContain('### Staff Only');
+    expect(texts(list).join('\n')).toContain('**Staff Only**');
   });
 
   it('shows covers as thumbnails, and lists a book without one', async () => {
@@ -190,7 +190,7 @@ describe('the list', () => {
   it('limits Recently added to the last 30 days', async () => {
     const list = await session(datedBookOrbit()).click('panel:recent:all');
     expect(titles(list)).toEqual(['Moby Dick; Or, The Whale', 'Frankenstein']);
-    expect(texts(list).join('\n')).toContain('### Recently added\n-# 2 books · last 30 days');
+    expect(texts(list).join('\n')).toContain('**Recently added**\n-# 2 books · last 30 days');
   });
 
   it('says so when nothing was added recently, with no dropdown', async () => {
@@ -376,5 +376,14 @@ describe('button icons', () => {
     if (list === undefined) throw new Error('no reply');
     expect(control(list, 'Search')).toMatchObject({ emoji: { id: '11' } });
     expect(control(list, 'Filter')).toMatchObject({ emoji: { id: '22' } });
+  });
+});
+
+describe('long text', () => {
+  it('cuts a long search term so the list stays its usual width', async () => {
+    const found = await session(new FakeBookOrbit()).search('books:query:all:all:0:n', 'a'.repeat(80));
+    expect(control(found, `🔍 ${'a'.repeat(19)}…`)).toBeDefined();
+    expect(JSON.stringify(found.payload)).toContain(`Results for “${'a'.repeat(29)}…”`);
+    expect(JSON.stringify(found.payload)).not.toContain('a'.repeat(30));
   });
 });

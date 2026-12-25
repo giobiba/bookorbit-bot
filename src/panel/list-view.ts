@@ -37,6 +37,12 @@ import {
 export const BOOKS_PER_PAGE = 5;
 /** How far back "Recently added" goes. */
 export const RECENT_DAYS = 30;
+// Longest texts shown, in characters. Longer ones make Discord draw the list wider than usual, or push
+// Filter onto a second row.
+const BUTTON_TERM_LENGTH = 20;
+const HEADING_TERM_LENGTH = 30;
+const TITLE_LENGTH = 45;
+const AUTHORS_LENGTH = 32;
 export const MAX_TERM_LENGTH = 100;
 /** The search form's one text input. */
 export const TERM_INPUT = 'term';
@@ -93,7 +99,7 @@ export function listMessage(place: ListPlace, content: ListContent): ListMessage
   const pages = pageCount(total);
   const first = { ...place, page: 0 };
   const { icons = {} } = content;
-  const searchLabel = place.searched ? truncate(term ?? 'Search', 70) : 'Search';
+  const searchLabel = place.searched ? truncate(term ?? 'Search', BUTTON_TERM_LENGTH) : 'Search';
   const top = [
     iconButton(button('search', first, searchLabel, ButtonStyle.Primary), searchLabel, icons.search, '🔍'),
     ...(place.searched
@@ -109,7 +115,7 @@ export function listMessage(place: ListPlace, content: ListContent): ListMessage
   const files: ListMessage['files'] = [];
   books.forEach((book) => {
     const text = new TextDisplayBuilder().setContent(
-      `${plainLine(oneLine(book.title, 150))}\n-# ${escapeText(bookLine(book))}`,
+      `${plainLine(oneLine(book.title, TITLE_LENGTH))}\n-# ${escapeText(bookLine(book))}`,
     );
     const cover = covers.get(book.id);
     if (cover === undefined) {
@@ -179,7 +185,7 @@ export function searchForm(place: ListPlace, term: string | undefined): ModalBui
 function heading(place: ListPlace, { total, term, libraryName }: ListContent): string {
   const library = libraryName ?? (place.choice === 'all' ? 'All libraries' : 'Library');
   let title = place.scope === 'recent' ? 'Recently added' : library;
-  if (place.searched) title = `Results for “${term ?? ''}”`;
+  if (place.searched) title = `Results for “${truncate(term ?? '', HEADING_TERM_LENGTH)}”`;
   const count = `${total.toLocaleString('en-US')} ${total === 1 ? 'book' : 'books'}`;
   const order = place.scope === 'recent' ? `last ${RECENT_DAYS} days` : 'newest first';
   let empty = '';
@@ -188,13 +194,13 @@ function heading(place: ListPlace, { total, term, libraryName }: ListContent): s
     else if (place.scope === 'recent') empty = `\nNo books added in the last ${RECENT_DAYS} days.`;
     else empty = '\nNo books yet.';
   }
-  return `### ${escapeText(title)}\n-# ${count} · ${order}${empty}`;
+  return `**${escapeText(title)}**\n-# ${count} · ${order}${empty}`;
 }
 
 /** "Frank Herbert · 1965 · EPUB, PDF", leaving out what the book lacks. */
 function bookLine({ authors, year, formats }: ListedBook): string {
   const parts = [
-    truncate(authors.join(', '), 60),
+    truncate(authors.join(', '), AUTHORS_LENGTH),
     year === undefined ? '' : String(year),
     formats.map((f) => f.toUpperCase()).join(', '),
   ].filter((part) => part !== '');
